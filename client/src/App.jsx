@@ -27,6 +27,9 @@ import { useAuth } from "./hooks/useAuth";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import { LoaderCircle } from "lucide-react";
 
+//initialize default branch slug
+const DEFAULT_BRANCH_SLUG = "wasana-bakers-anuradhapura";
+
 function App() {
   //initialize auth
   const { user, loading } = useAuth();
@@ -43,14 +46,13 @@ function App() {
     <BrowserRouter>
       <Routes>
         {/* Public */}
-        <Route element={<WebLayout />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/cakes" element={<CakesPage />} />
-          <Route path="/cakes/:cakeId" element={<CakeDetailsPage />} />
-          <Route path="/cart" element={<CartPage />} />
-          <Route path="/checkout" element={<CheckoutPage />} />
-          <Route path="/order-confirmation" element={<OrderConfirmationPage />} />
-          <Route path="/track-order" element={<TrackOrderPage />} />
+        <Route
+          path="/"
+          element={<Navigate to={`/home/${DEFAULT_BRANCH_SLUG}`} replace />}
+        />
+        <Route path="/home/:branchSlug" element={<WebLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="cakes" element={<CakesPage />} />
         </Route>
 
         {/* POS */}

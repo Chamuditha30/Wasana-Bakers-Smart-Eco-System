@@ -1,6 +1,7 @@
 import React from "react";
 import CustomButton from "./CustomButton";
 import { useNavigate } from "react-router-dom";
+import Carousel from "./Carousel";
 
 export default function PublicCakeCard({
   cake,
@@ -8,7 +9,7 @@ export default function PublicCakeCard({
   description,
   status,
   price,
-  image,
+  images = [],
 }) {
 
   const navigate = useNavigate();
