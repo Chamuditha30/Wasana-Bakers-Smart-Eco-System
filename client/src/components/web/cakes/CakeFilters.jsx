@@ -1,65 +1,60 @@
 import React from "react";
+import {
+  categories,
+  availabilityFilters,
+} from "../../../constants/productConstants";
 
-const categories = [
-  "All",
-  "Birthday Cakes",
-  "Regular Cakes",
-  "Celebration Cakes",
-];
-
-const availabilityOptions = [
-  "All",
-  "Available",
-  "Limited",
-  "Sold Out",
+//initialize public category filters
+const categoryOptions = [
+  { value: "", label: "All" },
+  ...categories,
 ];
 
 export default function CakeFilters({
-  category,
-  setCategory,
-  availability,
-  setAvailability,
+  filters,
+  onFilterChange,
 }) {
-    
   return (
     <div className="mt-4 flex flex-col justify-between gap-4 lg:flex-row">
-
       {/* Category Filter */}
       <div className="flex flex-wrap items-center gap-2">
-        {categories.map((item) => (
+        {categoryOptions.map((item) => (
           <button
-            key={item}
+            key={item.value}
             type="button"
-            onClick={() => setCategory(item)}
+            onClick={() =>
+              onFilterChange("category", item.value)
+            }
             className={`cursor-pointer rounded-full px-4 py-2 text-sm font-medium ${
-              category === item
+              filters.category === item.value
                 ? "bg-red-600 text-white"
                 : "bg-surface text-tertiary"
             }`}
           >
-            {item}
+            {item.label}
           </button>
         ))}
       </div>
 
       {/* Availability Filter */}
       <div className="flex flex-wrap items-center gap-2">
-        {availabilityOptions.map((item) => (
+        {availabilityFilters.map((item) => (
           <button
-            key={item}
+            key={item.value}
             type="button"
-            onClick={() => setAvailability(item)}
+            onClick={() =>
+              onFilterChange("isAvailable", item.value)
+            }
             className={`cursor-pointer rounded-full px-4 py-2 text-sm font-medium ${
-              availability === item
+              filters.isAvailable === item.value
                 ? "bg-gray-800 text-white"
                 : "bg-gray-100 text-gray-600"
             }`}
           >
-            {item}
+            {item.label}
           </button>
         ))}
       </div>
-
     </div>
   );
 }

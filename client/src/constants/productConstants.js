@@ -39,3 +39,12 @@ export const initialProductFilters = {
   page: 1,
   limit: 12,
 };
+
+//initialize public product filters
+export const initialPublicProductFilters = {
+  search: "",
+  category: "",
+  isAvailable: "",
+  page: 1,
+  limit: 12,
+};

@@ -53,6 +53,19 @@ export const getAllProducts = async (filters) => {
   return response.data.data;
 };
 
+//get all products for public
+export const getAllPublicProducts = async (branchSlug, filters = {}) => {
+  //remove empty filter values
+  const params = Object.fromEntries(
+    Object.entries(filters).filter(([key, value]) => value !== ""),
+  );
+
+  //send request
+  const response = await api.get(`/product/${branchSlug}`, { params });
+
+  return response.data.data;
+};
+
 //update product
 export const updateProduct = async (id, productData) => {
   //initialize form data
