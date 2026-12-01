@@ -1,6 +1,6 @@
 import React from "react";
 import CustomButton from "./CustomButton";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import Carousel from "./Carousel";
 
 export default function PublicCakeCard({
@@ -11,8 +11,11 @@ export default function PublicCakeCard({
   price,
   images = [],
 }) {
-
+  //initialize navigation
   const navigate = useNavigate();
+
+  //get branch slug from params
+  const { branchSlug } = useParams();
 
   return (
     <div className="bg-surface group relative cursor-pointer overflow-hidden rounded-xl transition-shadow duration-300 ease-out hover:shadow-lg">
@@ -38,11 +41,15 @@ export default function PublicCakeCard({
             <p className="text-lg font-semibold md:text-2xl">{price}</p>
           </div>
           <CustomButton
-            onClick={() => 
-              navigate(`/cakes/${cake.id}`, {
-                state: { cake: cake},
-              })
-            }
+            onClick={() => {
+              const cakeId = cake?._id ?? cake?.id;
+
+              if (!cakeId) return;
+
+              navigate(`/home/${branchSlug}/cakes/${cakeId}`, {
+                state: { cake },
+              });
+            }}
           >
             View Details
           </CustomButton>
