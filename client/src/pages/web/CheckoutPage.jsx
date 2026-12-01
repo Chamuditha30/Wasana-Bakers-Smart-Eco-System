@@ -9,12 +9,17 @@ import {
   initialPickupSlot,
   initialPickupDate,
 } from "../../constants/orderConstants";
+import {
+  validateOnlineOrder,
+  prepareOnlineOrderData,
+} from "../../util/orderUtils";
 
-import { validateOnlineOrder } from "../../util/orderUtils";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { getPublicPickupSlotsByDate } from "../../services/pickupSlotService";
+import { createOnlineOrder } from "../../services/orderService";
 
 export default function CheckoutPage() {
+  const navigate = useNavigate();
   const [customerDetails, setCustomerDetails] = useState(
     initialCustomerDetails,
   );
@@ -49,6 +54,10 @@ export default function CheckoutPage() {
 
   //initialize pickup API error
   const [pickupFetchError, setPickupFetchError] = useState("");
+
+  //initialize order submission states
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   //retrieve available pickup slots
   useEffect(() => {
@@ -97,7 +106,12 @@ export default function CheckoutPage() {
   }, [branchSlug, pickupDate]);
 
   //handle place order
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
+    if (submitting) return;
+
+    //reset previous submission error
+    setSubmitError("");
+
     //validate order details
     const newErrors = validateOnlineOrder(
       customerDetails,
@@ -114,14 +128,58 @@ export default function CheckoutPage() {
       return;
     }
 
-    //frontend testing only
-    console.log("Validated checkout data:", {
+    //verify selected pickup slot
+    if (
+      pickupLoading ||
+      pickupFetchError ||
+      !pickupSlots.some((slot) => slot._id === pickupSlot)
+    ) {
+      setErrors({
+        pickupSlot: "Please select an available pickup slot",
+      });
+      return;
+    }
+
+    //prepare backend order data
+    const orderData = prepareOnlineOrderData(
       customerDetails,
       paymentMethod,
       pickupSlot,
       cartItems,
-      subtotal,
-    });
+    );
+
+    //start submission
+    setSubmitting(true);
+
+    try {
+      //create online order
+      const order = await createOnlineOrder(branchSlug, orderData);
+
+      //get selected pickup slot details
+      const selectedPickupSlot = pickupSlots.find(
+        (slot) => slot._id === pickupSlot,
+      );
+
+      //clear cart after successful order
+      localStorage.removeItem("cart");
+
+      //navigate to order confirmation
+      navigate(`/home/${branchSlug}/order-confirmation`, {
+        state: {
+          order,
+          pickupDate,
+          selectedPickupSlot,
+        },
+        replace: true,
+      });
+    } catch (error) {
+      setSubmitError(
+        error.response?.data?.message ||
+          "Unable to place your order. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -163,10 +221,25 @@ export default function CheckoutPage() {
           <OrderSummary
             subtotal={subtotal}
             itemCount={itemCount}
-            buttonText="Place Order"
+            buttonText={submitting ? "Placing Order..." : "Place Order"}
             onButtonClick={handlePlaceOrder}
-            disabled={cartItems.length === 0}
+            disabled={cartItems.length === 0 || submitting || pickupLoading}
           />
+
+          {/* cart validation error */}
+          {errors.cart && (
+            <p className="mt-3 text-sm text-red-600" role="alert">
+              {errors.cart}
+            </p>
+          )}
+
+          {/* order submission error */}
+          {submitError && (
+            <p className="mt-3 text-sm text-red-600" role="alert">
+              {submitError}
+            </p>
+          )}
+
           <p className="mt-3 text-center text-sm text-gray-500">
             No account required.
           </p>

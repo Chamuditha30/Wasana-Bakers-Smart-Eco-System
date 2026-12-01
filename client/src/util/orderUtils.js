@@ -1,4 +1,3 @@
-
 //validate online order details
 export const validateOnlineOrder = (
   customerDetails,
@@ -39,5 +38,61 @@ export const validateOnlineOrder = (
     errors.cart = "Your cart is empty";
   }
 
+  //validate pay on pickup restrictions
+  if (paymentMethod === "pay_on_pickup") {
+    for (const item of cartItems) {
+      if (item.pricingType === "fixed" && item.quantity > 1) {
+        errors.cart =
+          "Pay on Pickup allows only one fixed-price cake per item.";
+        break;
+      }
+
+      if (item.pricingType === "by_weight" && item.weight > 1) {
+        errors.cart = "Pay on Pickup allows a maximum of 1kg per regular cake.";
+        break;
+      }
+    }
+  }
+
   return errors;
+};
+
+//prepare online order data for backend
+export const prepareOnlineOrderData = (
+  customerDetails,
+  paymentMethod,
+  pickupSlot,
+  cartItems,
+) => {
+  //prepare order items
+  const items = cartItems.map((item) => ({
+    product: item.cakeId,
+    productName: item.name,
+    pricingType: item.pricingType,
+    unitPrice: item.basePrice,
+    weight: item.pricingType === "by_weight" ? item.weight : undefined,
+    quantity: item.quantity,
+    lineTotal: item.unitPrice * item.quantity,
+    message: item.message || "",
+  }));
+
+  //calculate total amount
+  const totalAmount = items.reduce((total, item) => total + item.lineTotal, 0);
+
+  //normalize customer phone number
+  const phone = customerDetails.phoneNumber
+    .replace(/[\s-]/g, "")
+    .replace(/^\+94/, "0");
+
+  //return order data
+  return {
+    customer: {
+      name: customerDetails.fullName.trim(),
+      phone,
+    },
+    items,
+    totalAmount,
+    paymentMethod,
+    pickupSlot,
+  };
 };
