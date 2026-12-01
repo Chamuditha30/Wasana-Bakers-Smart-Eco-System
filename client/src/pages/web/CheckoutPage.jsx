@@ -1,17 +1,29 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import CustomerDetailsSection from "../../components/web/checkout/CustomerDetailsSection";
 import PaymentMethodSection from "../../components/web/checkout/PaymentMethodSection";
 import PickupSection from "../../components/web/checkout/PickupSection";
 import OrderSummary from "../../components/web/OrderSummarySection";
+import {
+  initialCustomerDetails,
+  initialPaymentMethod,
+  initialPickupSlot,
+  initialPickupDate,
+} from "../../constants/orderConstants";
+
+import { validateOnlineOrder } from "../../util/orderUtils";
+import { useParams } from "react-router-dom";
+import { getPublicPickupSlotsByDate } from "../../services/pickupSlotService";
 
 export default function CheckoutPage() {
-  const [customerDetails, setCustomerDetails] = useState({
-    fullName: "",
-    phoneNumber: "",
-  });
+  const [customerDetails, setCustomerDetails] = useState(
+    initialCustomerDetails,
+  );
 
-  const [paymentMethod, setPaymentMethod] = useState("pickup");
-  const [pickupTime, setPickupTime] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState(initialPaymentMethod);
+
+  const [pickupSlot, setPickupSlot] = useState(initialPickupSlot);
+
+  const [errors, setErrors] = useState({});
 
   const [cartItems] = useState(() => {
     return JSON.parse(localStorage.getItem("cart") || "[]");
@@ -23,51 +35,94 @@ export default function CheckoutPage() {
   );
   const itemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
 
+  //get branch slug from URL
+  const { branchSlug } = useParams();
+
+  //initialize pickup date
+  const [pickupDate, setPickupDate] = useState(initialPickupDate);
+
+  //initialize available pickup slots
+  const [pickupSlots, setPickupSlots] = useState([]);
+
+  //initialize pickup loading state
+  const [pickupLoading, setPickupLoading] = useState(false);
+
+  //initialize pickup API error
+  const [pickupFetchError, setPickupFetchError] = useState("");
+
+  //retrieve available pickup slots
+  useEffect(() => {
+    //reset previous pickup selection
+    setPickupSlot("");
+    setPickupSlots([]);
+    setPickupFetchError("");
+
+    //check required values
+    if (!branchSlug || !pickupDate) {
+      setPickupLoading(false);
+      return;
+    }
+
+    let ignore = false;
+
+    //fetch pickup slots
+    const fetchPickupSlots = async () => {
+      setPickupLoading(true);
+
+      try {
+        const slots = await getPublicPickupSlotsByDate(branchSlug, pickupDate);
+
+        if (!ignore) {
+          setPickupSlots(slots);
+        }
+      } catch (error) {
+        if (!ignore) {
+          setPickupFetchError(
+            error.response?.data?.message || "Unable to retrieve pickup slots",
+          );
+        }
+      } finally {
+        if (!ignore) {
+          setPickupLoading(false);
+        }
+      }
+    };
+
+    fetchPickupSlots();
+
+    //ignore outdated responses
+    return () => {
+      ignore = true;
+    };
+  }, [branchSlug, pickupDate]);
+
+  //handle place order
   const handlePlaceOrder = () => {
-    const newErrors = {};
+    //validate order details
+    const newErrors = validateOnlineOrder(
+      customerDetails,
+      paymentMethod,
+      pickupSlot,
+      cartItems,
+    );
 
-    // Validate full name
-    if (!customerDetails.fullName.trim()) {
-      newErrors.fullName = "Full name is required";
-    }
-
-    // Validate Sri Lankan mobile number
-    const phoneRegex = /^(?:0|\+94)7[0-9]{8}$/;
-
-    const phone = customerDetails.phoneNumber.replace(/[\s-]/g, "");
-
-    if (!phoneRegex.test(phone)) {
-      newErrors.phoneNumber = "Enter a valid Sri Lankan mobile number";
-    }
-
-    // Validate pickup time
-    if (!pickupTime) {
-      newErrors.pickupTime = "Please select a pickup time";
-    }
-
-    // Validate cart
-    if (cartItems.length === 0) {
-      newErrors.cart = "Your cart is empty";
-    }
-
+    //set validation errors
     setErrors(newErrors);
 
-    // Stop if validation failed
+    //stop if validation failed
     if (Object.keys(newErrors).length > 0) {
       return;
     }
 
-    // Frontend testing only
+    //frontend testing only
     console.log("Validated checkout data:", {
       customerDetails,
       paymentMethod,
-      pickupTime,
+      pickupSlot,
       cartItems,
       subtotal,
     });
   };
-
-  const [errors, setErrors] = useState({});
 
   return (
     <main className="bg-surface min-h-screen px-4 py-10 md:px-8">
@@ -87,13 +142,19 @@ export default function CheckoutPage() {
           <PaymentMethodSection
             paymentMethod={paymentMethod}
             setPaymentMethod={setPaymentMethod}
-            error={errors.pickupTime}
+            error={errors.paymentMethod}
           />
 
           {/* pickup */}
           <PickupSection
-            pickupTime={pickupTime}
-            setPickupTime={setPickupTime}
+            pickupDate={pickupDate}
+            setPickupDate={setPickupDate}
+            pickupSlot={pickupSlot}
+            setPickupSlot={setPickupSlot}
+            pickupSlots={pickupSlots}
+            loading={pickupLoading}
+            fetchError={pickupFetchError}
+            error={errors.pickupSlot}
           />
         </div>
 
