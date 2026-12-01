@@ -5,9 +5,8 @@ import CustomInput from "../../../ui/CustomInput";
 export default function TrackOrderSearchSection({
   orderReference,
   setOrderReference,
-  phoneNumber,
-  setPhoneNumber,
   onSearch,
+  loading,
 }) {
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-6">
@@ -16,26 +15,23 @@ export default function TrackOrderSearchSection({
         <CustomInput
           label="Order Reference"
           type="text"
-          placeholder="e.g. WB1047"
+          placeholder="Enter your order reference"
           value={orderReference}
-          onChange={(e) => setOrderReference(e.target.value)}
+          onChange={(e) =>
+            setOrderReference(e.target.value)
+          }
           required
-        />
-
-        {/* Phone Number */}
-        <CustomInput
-          label="Phone Number"
-          type="tel"
-          placeholder="0712345678"
-          value={phoneNumber}
-          onChange={(e) => setPhoneNumber(e.target.value)}
-          required
+          disabled={loading}
         />
 
         {/* Track Order Button */}
         <div className="flex justify-center pt-2">
-          <CustomButton type="submit" variant="primary">
-            Track Order
+          <CustomButton
+            type="submit"
+            variant="primary"
+            disabled={loading}
+          >
+            {loading ? "Tracking Order..." : "Track Order"}
           </CustomButton>
         </div>
       </form>
