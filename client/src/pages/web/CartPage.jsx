@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import CustomButton from "../../ui/CustomButton";
 import OrderSummary from "../../components/web/OrderSummarySection";
 import CartItem from "../../components/web/cart/CartItem";
 
 export default function CartPage() {
+  const { branchSlug } = useParams();
+  const branchPath = `/home/${branchSlug}`;
   const [cartItems, setCartItems] = useState(() => {
     return JSON.parse(localStorage.getItem("cart") || "[]");
   });
@@ -73,10 +75,10 @@ export default function CartPage() {
           subtotal={subtotal}
           itemCount={itemCount}
           buttonText="Proceed to Checkout"
-          onButtonClick={() => navigate("/checkout")}
+          onButtonClick={() => navigate(`${branchPath}/checkout`)}
           disabled={cartItems.length === 0}
         >
-          <CustomButton variant="outlined" onClick={() => navigate("/cakes")}>
+          <CustomButton variant="outlined" onClick={() => navigate(`${branchPath}/cakes`)}>
             Continue Shopping
           </CustomButton>
         </OrderSummary>

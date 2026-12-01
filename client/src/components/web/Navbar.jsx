@@ -51,7 +51,7 @@ export default function Navbar() {
         {/* track and cart container */}
         <div className="flex items-center gap-2">
           <CustomButton variant="outlined">Track Order</CustomButton>
-          <CustomButton onClick={() => navigate("/cart")}>
+          <CustomButton onClick={() => navigate(`/home/${branchSlug}/cart`)}>
             <ShoppingCart /> Order Now
           </CustomButton>
         </div>
@@ -108,7 +108,7 @@ export default function Navbar() {
             size="sm"
             onClick={() => {
               setIsOpen(false);
-              navigate("/cart");
+              navigate(`/home/${branchSlug}/cart`);
             }}
           >
             <ShoppingCart /> Order Now

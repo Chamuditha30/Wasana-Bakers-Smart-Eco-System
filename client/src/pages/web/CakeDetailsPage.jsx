@@ -1,55 +1,95 @@
 import React, { useState } from "react";
-import { useLocation, Link, useNavigate } from "react-router-dom";
+import { useLocation, Link, useNavigate, useParams } from "react-router-dom";
 import CakeInformationSection from "../../components/web/cakeDetails/CakeInformationSection";
 import CakeSizeSection from "../../components/web/cakeDetails/CakeSizeSection";
 import CakeQuantitySection from "../../components/web/cakeDetails/CakeQuantitySection";
 import CakeMessageSection from "../../components/web/cakeDetails/CakeMessageSection";
 import CakePurchaseSection from "../../components/web/cakeDetails/CakePurchaseSection";
-
-const cakeSizes = [
-  { name: "500g", price: 950 },
-  { name: "1kg", price: 1750 },
-  { name: "1.5kg", price: 2450 },
-  { name: "2kg", price: 3100 },
-];
+import Carousel from "../../ui/Carousel";
+import { cakeWeights } from "../../constants/cakeConstants";
 
 export default function CakeDetailsPage() {
   const location = useLocation();
   const cake = location.state?.cake;
+
+  //initialize selected size
   const [selectedSize, setSelectedSize] = useState("500g");
+
+  //check product pricing type
+  const isByWeight = cake?.pricingType === "by_weight";
+
+  //calculate available cake size prices
+  const cakeSizes = isByWeight
+    ? cakeWeights.map((size) => ({
+        ...size,
+        price: cake.pricePerKg * size.weight,
+      }))
+    : [];
+
+  //get selected cake size
   const selectedCakeSize = cakeSizes.find((size) => size.name === selectedSize);
-  const selectedPrice = selectedCakeSize?.price ?? 0;
+
+  //calculate selected price
+  const selectedPrice = isByWeight
+    ? (selectedCakeSize?.price ?? 0)
+    : (cake?.price ?? 0);
+
+  //initialize quantity
   const [quantity, setQuantity] = useState(1);
+
+  //calculate total price
   const totalPrice = selectedPrice * quantity;
+
   const [cakeMessage, setCakeMessage] = useState("");
   const navigate = useNavigate();
 
+  //get branch slug from params
+  const { branchSlug } = useParams();
+
+  //initialize branch path
+  const branchPath = `/home/${branchSlug}`;
+
+  //handle add to cart
   const handleAddToCart = () => {
+    //prevent unavailable products from being added
+    if (!cake?.isAvailable || !cake._id) return;
+
+    //initialize cart item
     const cartItem = {
-      cakeId: cake.id,
+      cakeId: cake._id,
       name: cake.name,
-      image: cake.image,
-      size: selectedSize,
+      image: cake.images?.[0]?.url || "",
+      pricingType: cake.pricingType,
+
+      size: isByWeight ? selectedSize : cake.weight || "",
+      weight: isByWeight ? selectedCakeSize?.weight : undefined,
+
+      basePrice: isByWeight ? cake.pricePerKg : cake.price,
       unitPrice: selectedPrice,
-      quantity: quantity,
+
+      quantity,
       message: cakeMessage.trim(),
-      totalPrice: totalPrice,
+      totalPrice,
     };
 
+    //retrieve existing cart
     const existingCart = JSON.parse(localStorage.getItem("cart") || "[]");
 
+    //update cart
     const updatedCart = [...existingCart, cartItem];
 
+    //save cart
     localStorage.setItem("cart", JSON.stringify(updatedCart));
 
-    navigate("/cart");
+    //navigate to cart
+    navigate(`${branchPath}/cart`);
   };
 
   if (!cake) {
     return (
       <div className="p-8">
         <p>Cake details not found.</p>
-        <Link to="/cakes">Back to Cakes</Link>
+        <Link to={branchPath + "/cakes"}>Back to Cakes</Link>
       </div>
     );
   }
@@ -58,9 +98,9 @@ export default function CakeDetailsPage() {
     <div className="bg-surface px-4 py-10 md:px-8">
       {/* Breadcrumb */}
       <nav className="text-tertiary text-sm">
-        <Link to="/">Home</Link>
+        <Link to={branchPath}>Home</Link>
         <span className="mx-2">/</span>
-        <Link to="/cakes">Cakes</Link>
+        <Link to={branchPath + "/cakes"}>Cakes</Link>
         <span className="mx-2">/</span>
         <span className="text-secondary font-medium">{cake.name}</span>
       </nav>
@@ -68,24 +108,22 @@ export default function CakeDetailsPage() {
       {/* Cake details grid */}
       <div className="bg-surface grid grid-cols-1 gap-8 py-5 md:grid-cols-2">
         {/* Left side */}
-        <div className="">
-          <img
-            src={cake.image}
-            alt={cake.name}
-            className="aspect-square w-full rounded-2xl object-cover"
-          />
+        <div>
+          <Carousel images={cake.images || []} />
         </div>
 
         {/* Right side */}
         <div className="space-y-4">
           <CakeInformationSection cake={cake} selectedPrice={selectedPrice} />
 
-          {/* size */}
-          <CakeSizeSection
-            cakeSizes={cakeSizes}
-            selectedSize={selectedSize}
-            setSelectedSize={setSelectedSize}
-          />
+          {/* size selection for by-weight cakes */}
+          {isByWeight && (
+            <CakeSizeSection
+              cakeSizes={cakeSizes}
+              selectedSize={selectedSize}
+              setSelectedSize={setSelectedSize}
+            />
+          )}
 
           {/* Quantity */}
           <CakeQuantitySection quantity={quantity} setQuantity={setQuantity} />
@@ -99,7 +137,7 @@ export default function CakeDetailsPage() {
           {/* Total Price and Action Buttons */}
           <CakePurchaseSection
             totalPrice={totalPrice}
-            onBackToCakes={() => navigate("/cakes")}
+            onBackToCakes={() => navigate(`${branchPath}/cakes`)}
             onAddToCart={handleAddToCart}
           />
         </div>
