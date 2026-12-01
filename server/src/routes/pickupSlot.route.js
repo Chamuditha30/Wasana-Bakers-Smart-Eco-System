@@ -46,8 +46,6 @@ router.get(
 //get pickup slots by date for customer
 router.get(
   "/public/:slug/date/:date",
-  requireAuth,
-  requireActive,
   getPublicPickupSlotsByDateController,
 );
 
