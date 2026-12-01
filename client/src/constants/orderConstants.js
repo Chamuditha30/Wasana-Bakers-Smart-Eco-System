@@ -28,3 +28,40 @@ export const paymentMethods = [
 
 //initialize pickup date
 export const initialPickupDate = "";
+
+//order status labels
+export const orderStatusLabels = {
+  pending: "Waiting Payment",
+  confirmed: "Confirmed",
+  preparing: "Preparing",
+  ready: "Ready for Pickup",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+//payment status labels
+export const paymentStatusLabels = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  rejected: "Rejected",
+};
+
+//order progress labels
+export const orderProgressLabels = {
+  pending: "Order Created",
+  confirmed: "Order Confirmed",
+  preparing: "Preparing Order",
+  ready: "Ready for Pickup",
+  completed: "Order Completed",
+  cancelled: "Order Cancelled",
+};
+
+//initialize order progress stages
+export const orderStages = [
+  { value: "pending", label: "Order Created" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "preparing", label: "Preparing" },
+  { value: "ready", label: "Ready for Pickup" },
+  { value: "completed", label: "Completed" },
+];
+

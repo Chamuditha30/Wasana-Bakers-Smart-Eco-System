@@ -1,3 +1,9 @@
+import {
+  orderStatusLabels,
+  paymentStatusLabels,
+  orderProgressLabels,
+} from "../constants/orderConstants";
+
 //validate online order details
 export const validateOnlineOrder = (
   customerDetails,
@@ -96,3 +102,50 @@ export const prepareOnlineOrderData = (
     pickupSlot,
   };
 };
+
+//prepare tracked order details for display
+export const prepareTrackedOrderData = (data) => {
+  const { order, payment } = data;
+
+  //get actual statuses
+  const orderStatus = order.orderStatus;
+  const paymentStatus =
+    payment?.status ?? payment?.paymentStatus;
+
+  //prepare tracked order data
+  return {
+    reference: order.orderRef,
+    customerName: order.customer?.name,
+    customerPhone: order.customer?.phone,
+
+    pickupDate: order.pickupSlot?.date || "Not available",
+
+    pickupTime: order.pickupSlot
+      ? `${order.pickupSlot.startTime} - ${order.pickupSlot.endTime}`
+      : "Not available",
+
+    total: order.totalAmount,
+    items: order.items || [],
+    paymentMethod: order.paymentMethod,
+
+    orderStatus,
+
+    status:
+      orderStatusLabels[orderStatus] ||
+      orderStatus ||
+      "Unknown",
+
+    paymentStatus:
+      paymentStatusLabels[paymentStatus] ||
+      paymentStatus ||
+      "Unknown",
+
+    progressStatus:
+      orderProgressLabels[orderStatus] ||
+      "Unknown",
+
+    createdAt: order.createdAt,
+    confirmedAt: payment?.confirmedAt,
+  };
+};
+
