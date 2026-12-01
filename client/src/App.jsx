@@ -50,9 +50,18 @@ function App() {
           path="/"
           element={<Navigate to={`/home/${DEFAULT_BRANCH_SLUG}`} replace />}
         />
+
         <Route path="/home/:branchSlug" element={<WebLayout />}>
           <Route index element={<HomePage />} />
           <Route path="cakes" element={<CakesPage />} />
+          <Route path="cakes/:cakeId" element={<CakeDetailsPage />} />
+          <Route path="cart" element={<CartPage />} />
+          <Route path="checkout" element={<CheckoutPage />} />
+          <Route
+            path="order-confirmation"
+            element={<OrderConfirmationPage />}
+          />
+          <Route path="track-order" element={<TrackOrderPage />} />
         </Route>
 
         {/* POS */}
