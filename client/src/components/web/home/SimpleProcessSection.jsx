@@ -59,7 +59,7 @@ export default function SimpleProcessSection() {
       </p>
 
       {/* Process Steps */}
-      <div className="mt-8 grid w-full max-w-7xl grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-8 grid w-full max-w-7xl grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-4 lg:grid-cols-4">
         {steps.map((step) => {
           const Icon = step.icon;
 
