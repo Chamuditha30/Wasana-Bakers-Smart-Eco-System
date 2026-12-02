@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import CustomButton from "../../../ui/CustomButton";
 import { Download } from "lucide-react";
@@ -16,24 +16,44 @@ export default function ConfirmationActionsSection({
   //initialize branch path
   const branchPath = `/home/${branchSlug}`;
 
+  //initialize PDF generation state
+  const [downloading, setDownloading] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+
+  //handle PDF download
+  const handleDownloadPDF = async () => {
+    if (downloading || pdfDisabled) return;
+
+    setDownloading(true);
+    setPdfError("");
+
+    try {
+      await downloadOrderPDF(order);
+    } catch {
+      setPdfError("Unable to generate PDF. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-3">
-      
       {/* Download PDF */}
       <CustomButton
         variant="primary"
-        disabled={pdfDisabled}
-        onClick={() => {
-          if (!pdfDisabled) {
-            downloadOrderPDF(order);
-          }
-        }}
+        disabled={pdfDisabled || downloading}
+        onClick={handleDownloadPDF}
       >
-        <span className="flex items-center justify-center gap-2">
-          <Download className="h-5 w-5" />
-          Download PDF
-        </span>
+        <Download className="h-5 w-5" />
+
+        {downloading ? "Generating PDF..." : "Download PDF"}
       </CustomButton>
+
+      {pdfError && (
+        <p className="text-center text-sm text-red-600" role="alert">
+          {pdfError}
+        </p>
+      )}
 
       {/* Track Order */}
       <CustomButton

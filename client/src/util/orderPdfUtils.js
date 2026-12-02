@@ -1,191 +1,581 @@
-
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
+import logo from "../images/logo.webp";
 
-//format currency
+//initialize brand colors
+const colors = {
+  red: [190, 25, 45],
+  brown: [73, 49, 38],
+  gray: [105, 105, 105],
+  black: [35, 35, 35],
+  cream: [247, 243, 238],
+  white: [255, 255, 255],
+};
+
+//format amount
 const formatAmount = (amount) =>
-  `Rs. ${Number(amount).toLocaleString("en-LK", {
+  Number(amount).toLocaleString("en-LK", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  });
+
+//format status
+const formatStatus = (status) => {
+  if (!status) return "Unknown";
+
+  return status
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+};
+
+//load logo
+const loadLogo = () =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = logo;
+  });
 
 //generate order confirmation PDF
-export const downloadOrderPDF = (order) => {
-  //initialize PDF document
+export const downloadOrderPDF = async (order) => {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
     format: "a4",
   });
 
-  //initialize document width
+  //initialize page measurements
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
 
-  //display business heading
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(23);
-  doc.setTextColor(185, 28, 28);
+  const margin = 15;
+  const contentWidth = pageWidth - margin * 2;
 
-  doc.text("WASANA BAKERS", pageWidth / 2, 20, {
-    align: "center",
-  });
+  let y = 15;
 
-  doc.setFontSize(10);
-  doc.setTextColor(80, 80, 80);
+  //prevent page overflow
+  const ensureSpace = (height) => {
+    if (y + height > pageHeight - 20) {
+      doc.addPage();
+      y = 15;
+    }
+  };
 
-  doc.text("SMART ECO SYSTEM", pageWidth / 2, 27, {
-    align: "center",
-  });
+  //display text
+  const writeText = (
+    value,
+    x,
+    positionY,
+    size = 10,
+    color = colors.black,
+    bold = false,
+  ) => {
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    doc.setFontSize(size);
+    doc.setTextColor(...color);
+    doc.text(String(value ?? "Not available"), x, positionY);
+  };
 
-  doc.setFontSize(15);
+  //display logo
+  let brandX = margin;
 
-  doc.text("ORDER CONFIRMATION", pageWidth / 2, 37, {
-    align: "center",
-  });
+  try {
+    const image = await loadLogo();
 
-  //display order information
+    doc.addImage(image, "WEBP", margin, y, 22, 22);
+
+    brandX = margin + 26;
+  } catch {
+    //continue without logo if loading fails
+  }
+
+  //business heading
+  writeText("HORANA", brandX, y + 5, 9, colors.brown, true);
+
+  writeText(
+    "Wasana Bakers",
+    brandX,
+    y + 13,
+    21,
+    colors.red,
+    true,
+  );
+
+  writeText(
+    "Order Confirmation",
+    brandX,
+    y + 20,
+    11,
+    colors.gray,
+  );
+
+  y += 30;
+
+  //brand divider
+  doc.setDrawColor(...colors.red);
+  doc.setLineWidth(0.8);
+  doc.line(margin, y, pageWidth - margin, y);
+
+  y += 10;
+
+  //order reference
+  writeText("ORDER REFERENCE", margin, y, 9, colors.gray);
+
+  writeText(
+    order.reference,
+    margin,
+    y + 8,
+    20,
+    colors.brown,
+    true,
+  );
+
+  //order creation date
+  if (order.createdAt) {
+    const createdDate = new Date(
+      order.createdAt,
+    ).toLocaleDateString("en-GB", {
+      timeZone: "Asia/Colombo",
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
+
+    doc.setFontSize(10);
+    doc.setTextColor(...colors.gray);
+
+    doc.text(createdDate, pageWidth - margin, y + 8, {
+      align: "right",
+    });
+  }
+
+  y += 20;
+
+  //customer and pickup details
   autoTable(doc, {
-    startY: 45,
-    theme: "grid",
-    head: [["Order Information", "Details"]],
+    startY: y,
+    margin: { left: margin, right: margin },
+    theme: "plain",
+
     body: [
-      ["Order Reference", order.reference],
-      ["Customer Name", order.customerName],
-      ["Phone Number", order.customerPhone || "Not available"],
-      ["Branch", order.branchName || "Not available"],
-      ["Branch Address", order.branchAddress || "Not available"],
-      ["Branch Contact", order.branchPhone || "Not available"],
-      ["Pickup Date", order.pickupDate || "Not available"],
-      ["Pickup Time", order.pickupTime],
-      ["Order Status", order.status || "Unknown"],
+      [
+        "CUSTOMER",
+        "PICKUP SCHEDULE",
+      ],
+      [
+        order.customerName || "Not available",
+        order.pickupDate || "Not available",
+      ],
+      [
+        order.customerPhone || "Not available",
+        order.pickupTime || "Not available",
+      ],
     ],
-    headStyles: {
-      fillColor: [120, 59, 50],
-    },
+
     styles: {
+      font: "helvetica",
       fontSize: 10,
-      cellPadding: 3,
-      overflow: "linebreak",
+      cellPadding: 2,
+      textColor: colors.black,
+    },
+
+    didParseCell: (data) => {
+      if (data.row.index === 0) {
+        data.cell.styles.fontStyle = "bold";
+        data.cell.styles.fontSize = 9;
+        data.cell.styles.textColor = colors.gray;
+      }
     },
   });
+
+  y = doc.lastAutoTable.finalY + 6;
+
+  //prepare branch details
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+
+  const branchNameLines = doc.splitTextToSize(
+    order.branchName || "Branch not available",
+    contentWidth - 12,
+  );
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+
+  const addressLines = doc.splitTextToSize(
+    order.branchAddress || "Address not available",
+    contentWidth - 12,
+  );
+
+  const branchHeight =
+    25 +
+    branchNameLines.length * 6 +
+    addressLines.length * 5;
+
+  ensureSpace(branchHeight + 12);
+
+  //highlight pickup branch
+  doc.setFillColor(...colors.cream);
+  doc.roundedRect(
+    margin,
+    y,
+    contentWidth,
+    branchHeight,
+    2,
+    2,
+    "F",
+  );
+
+  writeText(
+    "COLLECT YOUR ORDER AT",
+    margin + 6,
+    y + 7,
+    9,
+    colors.gray,
+    true,
+  );
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(...colors.brown);
+  doc.text(branchNameLines, margin + 6, y + 15);
+
+  let branchTextY = y + 15 + branchNameLines.length * 6;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(...colors.black);
+  doc.text(addressLines, margin + 6, branchTextY);
+
+  branchTextY += addressLines.length * 5 + 3;
+
+  writeText(
+    `Tel: ${order.branchPhone || "Not available"}`,
+    margin + 6,
+    branchTextY,
+  );
+
+  y += branchHeight + 10;
+
+  //order items heading
+  ensureSpace(30);
+
+  writeText(
+    "Order Summary",
+    margin,
+    y,
+    13,
+    colors.brown,
+    true,
+  );
+
+  y += 5;
 
   //display ordered products
   autoTable(doc, {
-    startY: doc.lastAutoTable.finalY + 8,
-    theme: "grid",
+    startY: y,
+    margin: {
+      left: margin,
+      right: margin,
+      bottom: 20,
+    },
+
+    theme: "plain",
+
     head: [
-      ["Product / Message", "Weight", "Qty", "Amount"],
+      ["Product", "Weight", "Qty", "Amount (Rs.)"],
     ],
+
     body: (order.items || []).map((item) => [
       item.message
         ? `${item.productName}\nMessage: ${item.message}`
         : item.productName,
+
       item.pricingType === "by_weight"
         ? `${item.weight} kg`
         : "-",
+
       item.quantity,
+
       formatAmount(item.lineTotal),
     ]),
+
     headStyles: {
-      fillColor: [120, 59, 50],
+      fillColor: colors.brown,
+      textColor: colors.white,
+      fontStyle: "bold",
     },
+
     styles: {
       fontSize: 10,
       cellPadding: 3,
       overflow: "linebreak",
     },
+
+    alternateRowStyles: {
+      fillColor: [250, 248, 246],
+    },
+
+    columnStyles: {
+      0: { cellWidth: 80 },
+      1: { cellWidth: 25 },
+      2: { cellWidth: 15, halign: "center" },
+      3: { cellWidth: 60, halign: "right" },
+    },
+
+    rowPageBreak: "avoid",
   });
 
-  //display payment summary
-  autoTable(doc, {
-    startY: doc.lastAutoTable.finalY + 8,
-    theme: "grid",
-    head: [["Payment Information", "Details"]],
-    body: [
-      ["Total Amount", formatAmount(order.total)],
-      [
-        "Payment Method",
-        order.paymentMethod === "bank_transfer"
-          ? "Bank Transfer"
-          : "Pay on Pickup",
-      ],
-      ["Payment Status", order.paymentStatus || "Pending"],
-    ],
-    headStyles: {
-      fillColor: [120, 59, 50],
-    },
-    styles: {
-      fontSize: 10,
-      cellPadding: 3,
-    },
-  });
+  y = doc.lastAutoTable.finalY + 8;
 
-  //display bank details for bank transfer orders
+  //payment summary
+  ensureSpace(38);
+
+  writeText(
+    "Payment Method",
+    margin,
+    y + 5,
+    9,
+    colors.gray,
+  );
+
+  writeText(
+    order.paymentMethod === "bank_transfer"
+      ? "Bank Transfer"
+      : "Pay on Pickup",
+    margin,
+    y + 10,
+    11,
+    colors.brown,
+    true,
+  );
+
+  writeText(
+    `Order: ${formatStatus(order.status)}`,
+    margin,
+    y + 17,
+    10,
+  );
+
+  writeText(
+    `Payment: ${formatStatus(order.paymentStatus)}`,
+    margin,
+    y + 23,
+    10,
+  );
+
+  //highlight total amount
+  const totalBoxWidth = 85;
+  const totalBoxX =
+    pageWidth - margin - totalBoxWidth;
+
+  doc.setFillColor(...colors.red);
+
+  doc.roundedRect(
+    totalBoxX,
+    y,
+    totalBoxWidth,
+    29,
+    2,
+    2,
+    "F",
+  );
+
+  writeText(
+    "TOTAL AMOUNT",
+    totalBoxX + 6,
+    y + 9,
+    9,
+    colors.white,
+    true,
+  );
+
+  const totalText = `Rs. ${formatAmount(order.total)}`;
+
+  let totalFontSize = 19;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(totalFontSize);
+
+  while (
+    doc.getTextWidth(totalText) >
+      totalBoxWidth - 12 &&
+    totalFontSize > 9
+  ) {
+    totalFontSize--;
+    doc.setFontSize(totalFontSize);
+  }
+
+  writeText(
+    totalText,
+    totalBoxX + 6,
+    y + 22,
+    totalFontSize,
+    colors.white,
+    true,
+  );
+
+  y += 39;
+
+  //display bank transfer instructions
   if (order.paymentMethod === "bank_transfer") {
     const bank = order.bankDetails;
 
+    ensureSpace(45);
+
     autoTable(doc, {
-      startY: doc.lastAutoTable.finalY + 8,
-      theme: "grid",
-      head: [["Bank Information", "Details"]],
+      startY: y,
+      margin: {
+        left: margin,
+        right: margin,
+        bottom: 20,
+      },
+
+      theme: "plain",
+
+      head: [
+        [
+          {
+            content: "BANK TRANSFER DETAILS",
+            colSpan: 2,
+          },
+        ],
+      ],
+
       body: bank
         ? [
-            ["Bank Name", bank.bankName],
-            ["Account Name", bank.accountName],
-            ["Account Number", bank.accountNumber],
+            ["Bank", bank.bankName],
+            ["Account Holder", bank.accountName],
             ["Bank Branch", bank.bankBranch],
+            ["Account Number", bank.accountNumber],
             ["Payment Reference", order.reference],
+            [
+              "Amount to Pay",
+              `Rs. ${formatAmount(order.total)}`,
+            ],
           ]
         : [
-            ["Bank Details", "Contact bakery for verified details"],
+            [
+              "Bank Details",
+              "Contact bakery for verified details",
+            ],
             ["Payment Reference", order.reference],
           ],
+
       headStyles: {
-        fillColor: [120, 59, 50],
+        fillColor: colors.brown,
+        textColor: colors.white,
+        fontStyle: "bold",
       },
+
       styles: {
-        fontSize: 10,
-        cellPadding: 3,
+        fontSize: 11,
+        cellPadding: 4,
+        overflow: "linebreak",
       },
+
+      columnStyles: {
+        0: {
+          cellWidth: 55,
+          textColor: colors.gray,
+        },
+        1: {
+          fontStyle: "bold",
+          textColor: colors.brown,
+        },
+      },
+
+      didParseCell: (data) => {
+        if (
+          data.section === "body" &&
+          bank &&
+          data.row.index === 3
+        ) {
+          data.cell.styles.fillColor = colors.cream;
+
+          if (data.column.index === 1) {
+            data.cell.styles.fontSize = 15;
+          }
+        }
+      },
+
+      rowPageBreak: "avoid",
     });
+
+    y = doc.lastAutoTable.finalY + 7;
+
+    ensureSpace(22);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(...colors.gray);
+
+    const paymentNote = doc.splitTextToSize(
+      "Please use your order reference when making the bank transfer. Your order will be confirmed after payment verification.",
+      contentWidth,
+    );
+
+    doc.text(paymentNote, margin, y);
+
+    y += paymentNote.length * 5 + 8;
   }
 
-  //initialize footer position
-  let footerY = doc.lastAutoTable.finalY + 12;
+  //thank you message
+  ensureSpace(25);
 
-  //prevent footer from overflowing
-  if (footerY + 20 > doc.internal.pageSize.getHeight() - 15) {
-    doc.addPage();
-    footerY = 20;
-  }
+  doc.setDrawColor(220, 215, 210);
+  doc.setLineWidth(0.3);
 
-  //display footer
-  doc.setFontSize(10);
-  doc.setTextColor(80, 80, 80);
+  doc.line(margin, y, pageWidth - margin, y);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.setTextColor(...colors.brown);
 
   doc.text(
-    "Please present your order reference when collecting your order.",
+    "Thank you for choosing Wasana Bakers.",
     pageWidth / 2,
-    footerY,
+    y + 9,
     { align: "center" },
   );
 
-  doc.text(
-    "Thank you for choosing Wasana Bakers!",
-    pageWidth / 2,
-    footerY + 7,
-    { align: "center" },
-  );
-
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
+  doc.setTextColor(...colors.gray);
 
   doc.text(
-    "Order confirmation - not proof of payment",
+    "Present your order reference when collecting your order.",
     pageWidth / 2,
-    footerY + 14,
+    y + 15,
     { align: "center" },
   );
 
-  //download PDF document
+  //add footer to every page
+  const pageCount = doc.getNumberOfPages();
+
+  for (let page = 1; page <= pageCount; page++) {
+    doc.setPage(page);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...colors.gray);
+
+    doc.text(
+      "Order confirmation - not proof of payment",
+      margin,
+      pageHeight - 9,
+    );
+
+    doc.text(
+      `${page} / ${pageCount}`,
+      pageWidth - margin,
+      pageHeight - 9,
+      { align: "right" },
+    );
+  }
+
+  //download PDF
   doc.save(`Wasana-Bakers-${order.reference}.pdf`);
 };
