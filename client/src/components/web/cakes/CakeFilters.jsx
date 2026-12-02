@@ -5,15 +5,9 @@ import {
 } from "../../../constants/productConstants";
 
 //initialize public category filters
-const categoryOptions = [
-  { value: "", label: "All" },
-  ...categories,
-];
+const categoryOptions = [{ value: "", label: "All" }, ...categories];
 
-export default function CakeFilters({
-  filters,
-  onFilterChange,
-}) {
+export default function CakeFilters({ filters, onFilterChange }) {
   return (
     <div className="mt-4 flex flex-col justify-between gap-4 lg:flex-row">
       {/* Category Filter */}
@@ -22,9 +16,7 @@ export default function CakeFilters({
           <button
             key={item.value}
             type="button"
-            onClick={() =>
-              onFilterChange("category", item.value)
-            }
+            onClick={() => onFilterChange("category", item.value)}
             className={`cursor-pointer rounded-full px-4 py-2 text-sm font-medium ${
               filters.category === item.value
                 ? "bg-red-600 text-white"
@@ -42,9 +34,7 @@ export default function CakeFilters({
           <button
             key={item.value}
             type="button"
-            onClick={() =>
-              onFilterChange("isAvailable", item.value)
-            }
+            onClick={() => onFilterChange("isAvailable", item.value)}
             className={`cursor-pointer rounded-full px-4 py-2 text-sm font-medium ${
               filters.isAvailable === item.value
                 ? "bg-gray-800 text-white"

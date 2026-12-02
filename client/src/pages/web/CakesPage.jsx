@@ -5,6 +5,7 @@ import { getAllPublicProducts } from "../../services/productService";
 import { initialPublicProductFilters } from "../../constants/productConstants";
 import CakeFilters from "../../components/web/cakes/CakeFilters";
 import CakeGrid from "../../components/web/cakes/CakeGrid";
+import CakePagination from "../../components/web/cakes/CakePagination";
 
 export default function CakesPage() {
   //get branch slug from params
@@ -15,6 +16,10 @@ export default function CakesPage() {
 
   //initialize products
   const [cakes, setCakes] = useState([]);
+
+  //initialize pagination details
+const [totalProducts, setTotalProducts] = useState(0);
+const [totalPages, setTotalPages] = useState(0);
 
   //initialize loading and error
   const [loading, setLoading] = useState(true);
@@ -29,6 +34,28 @@ export default function CakesPage() {
     }));
   };
 
+  //handle pagination changes
+const handlePageChange = (page) => {
+  if (
+    page < 1 ||
+    page > totalPages ||
+    page === filters.page
+  ) {
+    return;
+  }
+
+  setFilters((prev) => ({
+    ...prev,
+    page,
+  }));
+
+  //scroll to catalogue heading
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth",
+  });
+};
+
   //retrieve public products
   useEffect(() => {
     let ignore = false;
@@ -41,11 +68,26 @@ export default function CakesPage() {
         const data = await getAllPublicProducts(branchSlug, filters);
 
         if (!ignore) {
-          setCakes(data.products);
-        }
+  setCakes(data.products);
+  setTotalProducts(data.total);
+  setTotalPages(data.totalPages);
+
+  //handle page becoming unavailable
+  if (
+    data.totalPages > 0 &&
+    filters.page > data.totalPages
+  ) {
+    setFilters((prev) => ({
+      ...prev,
+      page: data.totalPages,
+    }));
+  }
+}
       } catch (error) {
         if (!ignore) {
           setCakes([]);
+          setTotalProducts(0);
+setTotalPages(0);
           setError(error.response?.data?.message || "Unable to retrieve cakes");
         }
       } finally {
@@ -111,8 +153,18 @@ export default function CakesPage() {
         ) : cakes.length === 0 ? (
           <p className="py-10 text-center text-gray-500">No cakes found.</p>
         ) : (
-          <CakeGrid cakes={cakes} />
-        )}
+  <>
+    <CakeGrid cakes={cakes} />
+
+    <CakePagination
+      currentPage={filters.page}
+      totalPages={totalPages}
+      totalProducts={totalProducts}
+      limit={filters.limit}
+      onPageChange={handlePageChange}
+    />
+  </>
+)}
       </section>
     </div>
   );
