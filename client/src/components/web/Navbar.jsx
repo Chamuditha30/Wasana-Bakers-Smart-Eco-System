@@ -11,6 +11,7 @@ export default function Navbar() {
 
   //get branch slu from params
   const { branchSlug } = useParams();
+  const branchPath = `/home/${branchSlug}`;
 
   return (
     <>
@@ -49,10 +50,16 @@ export default function Navbar() {
         </div>
 
         {/* track and cart container */}
-        <div className="flex items-center gap-2">
-          <CustomButton variant="outlined">Track Order</CustomButton>
+        <div className="flex shrink-0 items-center gap-2">
+          <CustomButton
+  variant="outlined"
+  onClick={() => navigate(`${branchPath}/track-order`)}
+>
+  <span className="whitespace-nowrap">Track Order</span>
+</CustomButton>
           <CustomButton onClick={() => navigate(`/home/${branchSlug}/cart`)}>
-            <ShoppingCart /> Order Now
+            <ShoppingCart className="h-5 w-5 shrink-0" />
+<span className="whitespace-nowrap">Order Now</span>
           </CustomButton>
         </div>
       </div>
@@ -101,9 +108,16 @@ export default function Navbar() {
         </NavLink>
 
         <div className="mt-4 flex flex-col gap-2">
-          <CustomButton variant="outlined" size="sm">
-            Track Order
-          </CustomButton>
+          <CustomButton
+  variant="outlined"
+  size="sm"
+  onClick={() => {
+    setIsOpen(false);
+    navigate(`${branchPath}/track-order`);
+  }}
+>
+  Track Order
+</CustomButton>
           <CustomButton
             size="sm"
             onClick={() => {
