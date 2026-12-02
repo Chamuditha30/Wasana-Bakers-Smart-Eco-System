@@ -24,15 +24,19 @@ export default function OrderTrackingDetailsSection({ order }) {
     <div className="space-y-5">
       <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         {/* reference and status */}
-        <div className="bg-secondary flex items-center justify-between gap-3 p-5 text-white">
-          <div>
-            <p className="text-xs opacity-80">Order Reference</p>
 
-            <h2 className="mt-1 text-3xl font-bold">{order.reference}</h2>
+        {/* reference and status */}
+        <div className="bg-secondary flex flex-wrap items-center justify-between gap-4 p-5 text-white">
+          <div className="min-w-0 flex-1">
+            <p className="mb-2 text-xs opacity-80">Order Reference</p>
+
+            <h2 className="text-lg font-bold break-all md:text-xl">
+              {order.reference}
+            </h2>
           </div>
 
           <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
               orderStatusStyles[order.orderStatus] || "bg-gray-50 text-gray-700"
             }`}
           >
