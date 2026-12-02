@@ -12,11 +12,14 @@ import {
 import {
   validateOnlineOrder,
   prepareOnlineOrderData,
+  getPayOnPickupError,
 } from "../../util/orderUtils";
 
 import { useParams, useNavigate } from "react-router-dom";
 import { getPublicPickupSlotsByDate } from "../../services/pickupSlotService";
 import { createOnlineOrder } from "../../services/orderService";
+import CheckoutItemsSection from "../../components/web/checkout/CheckoutItemsSection";
+import useBranch from "../../hooks/useBranch";
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -30,7 +33,7 @@ export default function CheckoutPage() {
 
   const [errors, setErrors] = useState({});
 
-  const [cartItems] = useState(() => {
+  const [cartItems, setCartItems] = useState(() => {
     return JSON.parse(localStorage.getItem("cart") || "[]");
   });
 
@@ -42,6 +45,41 @@ export default function CheckoutPage() {
 
   //get branch slug from URL
   const { branchSlug } = useParams();
+
+  //retrieve branch information
+  const {
+    branch,
+    loading: branchLoading,
+    error: branchError,
+  } = useBranch(branchSlug);
+
+  //check pay on pickup restrictions
+  const payOnPickupError = getPayOnPickupError(cartItems);
+
+  //check branch payment method availability
+  const bankTransferAvailable = branch?.paymentMethods?.bankTransfer === true;
+
+  const payOnPickupAvailable =
+    branch?.paymentMethods?.payOnPickup === true && !payOnPickupError;
+
+  //prepare payment method restrictions
+  const disabledPaymentMethods = {
+    pay_on_pickup: branchLoading
+      ? "Loading payment methods..."
+      : !branch
+        ? "Branch payment settings unavailable."
+        : !branch.paymentMethods?.payOnPickup
+          ? "Pay on Pickup is unavailable at this branch."
+          : payOnPickupError,
+
+    bank_transfer: branchLoading
+      ? "Loading payment methods..."
+      : !branch
+        ? "Branch payment settings unavailable."
+        : !bankTransferAvailable
+          ? "Bank Transfer is unavailable at this branch."
+          : "",
+  };
 
   //initialize pickup date
   const [pickupDate, setPickupDate] = useState(initialPickupDate);
@@ -58,6 +96,24 @@ export default function CheckoutPage() {
   //initialize order submission states
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+
+  //clear payment method if it becomes unavailable
+  useEffect(() => {
+    if (branchLoading) return;
+
+    if (paymentMethod === "pay_on_pickup" && !payOnPickupAvailable) {
+      setPaymentMethod("");
+    }
+
+    if (paymentMethod === "bank_transfer" && !bankTransferAvailable) {
+      setPaymentMethod("");
+    }
+  }, [
+    branchLoading,
+    paymentMethod,
+    payOnPickupAvailable,
+    bankTransferAvailable,
+  ]);
 
   //retrieve available pickup slots
   useEffect(() => {
@@ -105,12 +161,95 @@ export default function CheckoutPage() {
     };
   }, [branchSlug, pickupDate]);
 
+  //save updated cart
+  const saveCart = (updatedCart) => {
+    setCartItems(updatedCart);
+    localStorage.setItem("cart", JSON.stringify(updatedCart));
+
+    //clear previous cart errors
+    setErrors((previousErrors) => {
+      const updatedErrors = { ...previousErrors };
+
+      delete updatedErrors.cart;
+      delete updatedErrors.paymentMethod;
+
+      return updatedErrors;
+    });
+
+    setSubmitError("");
+  };
+
+  //update item quantity
+  const updateQuantity = (index, change) => {
+    if (submitting) return;
+
+    const updatedCart = cartItems.map((item, i) => {
+      if (i !== index) return item;
+
+      const newQuantity = Math.max(1, item.quantity + change);
+
+      return {
+        ...item,
+        quantity: newQuantity,
+        totalPrice: item.unitPrice * newQuantity,
+      };
+    });
+
+    saveCart(updatedCart);
+  };
+
+  //update cake weight
+  const updateWeight = (index, weight) => {
+    if (submitting) return;
+
+    const updatedCart = cartItems.map((item, i) => {
+      if (i !== index || item.pricingType !== "by_weight") {
+        return item;
+      }
+
+      const unitPrice = item.basePrice * weight;
+
+      return {
+        ...item,
+        weight,
+        size: weight < 1 ? `${weight * 1000}g` : `${weight}kg`,
+        unitPrice,
+        totalPrice: unitPrice * item.quantity,
+      };
+    });
+
+    saveCart(updatedCart);
+  };
+
+  //remove item
+  const removeItem = (index) => {
+    if (submitting) return;
+
+    const updatedCart = cartItems.filter((_, i) => i !== index);
+
+    saveCart(updatedCart);
+  };
+
   //handle place order
   const handlePlaceOrder = async () => {
     if (submitting) return;
 
     //reset previous submission error
     setSubmitError("");
+
+    //verify payment method availability
+    if (
+      branchLoading ||
+      !branch ||
+      !paymentMethod ||
+      disabledPaymentMethods[paymentMethod]
+    ) {
+      setErrors({
+        paymentMethod: "Please select an available payment method.",
+      });
+
+      return;
+    }
 
     //validate order details
     const newErrors = validateOnlineOrder(
@@ -189,6 +328,15 @@ export default function CheckoutPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left: input details */}
         <div className="space-y-6 lg:col-span-2">
+          {/* editable order items */}
+          <CheckoutItemsSection
+            cartItems={cartItems}
+            updateQuantity={updateQuantity}
+            updateWeight={updateWeight}
+            removeItem={removeItem}
+            payOnPickupError={payOnPickupError}
+            disabled={submitting}
+          />
           {/* customer details */}
           <CustomerDetailsSection
             customerDetails={customerDetails}
@@ -201,7 +349,15 @@ export default function CheckoutPage() {
             paymentMethod={paymentMethod}
             setPaymentMethod={setPaymentMethod}
             error={errors.paymentMethod}
+            disabledPaymentMethods={disabledPaymentMethods}
+            disabled={submitting}
           />
+
+          {branchError && (
+            <p className="text-sm text-red-600" role="alert">
+              {branchError}
+            </p>
+          )}
 
           {/* pickup */}
           <PickupSection
@@ -223,7 +379,15 @@ export default function CheckoutPage() {
             itemCount={itemCount}
             buttonText={submitting ? "Placing Order..." : "Place Order"}
             onButtonClick={handlePlaceOrder}
-            disabled={cartItems.length === 0 || submitting || pickupLoading}
+            disabled={
+              cartItems.length === 0 ||
+              submitting ||
+              pickupLoading ||
+              branchLoading ||
+              !branch ||
+              !paymentMethod ||
+              Boolean(disabledPaymentMethods[paymentMethod])
+            }
           />
 
           {/* cart validation error */}
