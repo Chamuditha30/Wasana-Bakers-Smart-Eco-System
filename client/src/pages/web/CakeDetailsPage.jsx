@@ -13,6 +13,9 @@ export default function CakeDetailsPage() {
   const location = useLocation();
   const cake = location.state?.cake;
 
+  //check product availability
+  const isAvailable = cake?.isAvailable === true;
+
   //initialize selected size
   const [selectedSize, setSelectedSize] = useState("500g");
 
@@ -63,7 +66,7 @@ export default function CakeDetailsPage() {
   //handle add to cart
   const handleAddToCart = () => {
     //prevent unavailable products from being added
-    if (!cake?.isAvailable || !cake._id) return;
+    if (!isAvailable || !cake?._id) return;
 
     //initialize cart item
     const cartItem = {
@@ -127,6 +130,19 @@ export default function CakeDetailsPage() {
         <div className="space-y-4">
           <CakeInformationSection cake={cake} selectedPrice={selectedPrice} />
 
+          {/* product availability */}
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded-full border px-3 py-1 text-sm font-medium ${
+                isAvailable
+                  ? "border-green-600 bg-green-100 text-green-700"
+                  : "border-red-600 bg-red-100 text-red-700"
+              }`}
+            >
+              {isAvailable ? "Available" : "Currently Unavailable"}
+            </span>
+          </div>
+
           {/* size selection for by-weight cakes */}
           {isByWeight && (
             <CakeSizeSection
@@ -140,7 +156,7 @@ export default function CakeDetailsPage() {
           <CakeQuantitySection quantity={quantity} setQuantity={setQuantity} />
 
           {/* payment restriction notice */}
-          {payOnPickupError && (
+          {isAvailable && payOnPickupError && (
             <div className="rounded-lg border border-orange-200 bg-orange-50 p-3">
               <p className="text-sm font-semibold text-orange-700">
                 Bank Transfer Required
@@ -162,6 +178,7 @@ export default function CakeDetailsPage() {
           {/* Total Price and Action Buttons */}
           <CakePurchaseSection
             totalPrice={totalPrice}
+            isAvailable={isAvailable}
             onBackToCakes={() => navigate(`${branchPath}/cakes`)}
             onAddToCart={handleAddToCart}
           />
