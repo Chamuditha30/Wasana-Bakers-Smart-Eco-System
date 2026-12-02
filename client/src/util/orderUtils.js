@@ -46,17 +46,10 @@ export const validateOnlineOrder = (
 
   //validate pay on pickup restrictions
   if (paymentMethod === "pay_on_pickup") {
-    for (const item of cartItems) {
-      if (item.pricingType === "fixed" && item.quantity > 1) {
-        errors.cart =
-          "Pay on Pickup allows only one fixed-price cake per item.";
-        break;
-      }
+    const restrictionError = getPayOnPickupError(cartItems);
 
-      if (item.pricingType === "by_weight" && item.weight > 1) {
-        errors.cart = "Pay on Pickup allows a maximum of 1kg per regular cake.";
-        break;
-      }
+    if (restrictionError) {
+      errors.cart = restrictionError;
     }
   }
 
@@ -109,8 +102,7 @@ export const prepareTrackedOrderData = (data) => {
 
   //get actual statuses
   const orderStatus = order.orderStatus;
-  const paymentStatus =
-    payment?.status ?? payment?.paymentStatus;
+  const paymentStatus = payment?.status ?? payment?.paymentStatus;
 
   //prepare tracked order data
   return {
@@ -130,22 +122,29 @@ export const prepareTrackedOrderData = (data) => {
 
     orderStatus,
 
-    status:
-      orderStatusLabels[orderStatus] ||
-      orderStatus ||
-      "Unknown",
+    status: orderStatusLabels[orderStatus] || orderStatus || "Unknown",
 
     paymentStatus:
-      paymentStatusLabels[paymentStatus] ||
-      paymentStatus ||
-      "Unknown",
+      paymentStatusLabels[paymentStatus] || paymentStatus || "Unknown",
 
-    progressStatus:
-      orderProgressLabels[orderStatus] ||
-      "Unknown",
+    progressStatus: orderProgressLabels[orderStatus] || "Unknown",
 
     createdAt: order.createdAt,
     confirmedAt: payment?.confirmedAt,
   };
 };
 
+//check pay on pickup eligibility
+export const getPayOnPickupError = (cartItems) => {
+  for (const item of cartItems) {
+    if (item.pricingType === "fixed" && item.quantity > 1) {
+      return `${item.name}: Pay on Pickup allows only one fixed-price cake per item.`;
+    }
+
+    if (item.pricingType === "by_weight" && item.weight > 1) {
+      return `${item.name}: Pay on Pickup allows a maximum weight of 1kg per cake.`;
+    }
+  }
+
+  return "";
+};

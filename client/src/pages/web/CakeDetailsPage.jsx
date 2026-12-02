@@ -7,6 +7,7 @@ import CakeMessageSection from "../../components/web/cakeDetails/CakeMessageSect
 import CakePurchaseSection from "../../components/web/cakeDetails/CakePurchaseSection";
 import Carousel from "../../ui/Carousel";
 import { cakeWeights } from "../../constants/cakeConstants";
+import { getPayOnPickupError } from "../../util/orderUtils";
 
 export default function CakeDetailsPage() {
   const location = useLocation();
@@ -39,6 +40,16 @@ export default function CakeDetailsPage() {
 
   //calculate total price
   const totalPrice = selectedPrice * quantity;
+
+  //check pay on pickup eligibility
+  const payOnPickupError = getPayOnPickupError([
+    {
+      name: cake?.name,
+      pricingType: cake?.pricingType,
+      quantity,
+      weight: selectedCakeSize?.weight,
+    },
+  ]);
 
   const [cakeMessage, setCakeMessage] = useState("");
   const navigate = useNavigate();
@@ -127,6 +138,20 @@ export default function CakeDetailsPage() {
 
           {/* Quantity */}
           <CakeQuantitySection quantity={quantity} setQuantity={setQuantity} />
+
+          {/* payment restriction notice */}
+          {payOnPickupError && (
+            <div className="rounded-lg border border-orange-200 bg-orange-50 p-3">
+              <p className="text-sm font-semibold text-orange-700">
+                Bank Transfer Required
+              </p>
+
+              <p className="mt-1 text-xs text-orange-600">
+                Your selected quantity or weight is not eligible for Pay on
+                Pickup. You can continue using Bank Transfer.
+              </p>
+            </div>
+          )}
 
           {/* optional cake message */}
           <CakeMessageSection
