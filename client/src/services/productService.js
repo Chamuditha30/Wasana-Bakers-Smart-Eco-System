@@ -114,3 +114,31 @@ export const deleteProduct = async (id) => {
 
   return response.data;
 };
+
+//get public product by id
+export const getPublicProductById = async (branchSlug, productId) => {
+  //initialize pagination
+  let page = 1;
+
+  //retrieve products until matching product is found
+  while (true) {
+    const data = await getAllPublicProducts(branchSlug, {
+      page,
+      limit: 50,
+    });
+
+    //find matching product
+    const product = data.products.find((product) => product._id === productId);
+
+    if (product) {
+      return product;
+    }
+
+    //check remaining pages
+    if (page >= data.totalPages) {
+      return null;
+    }
+
+    page++;
+  }
+};

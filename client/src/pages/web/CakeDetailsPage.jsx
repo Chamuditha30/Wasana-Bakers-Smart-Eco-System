@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useLocation, Link, useNavigate, useParams } from "react-router-dom";
 import CakeInformationSection from "../../components/web/cakeDetails/CakeInformationSection";
 import CakeSizeSection from "../../components/web/cakeDetails/CakeSizeSection";
@@ -8,10 +8,71 @@ import CakePurchaseSection from "../../components/web/cakeDetails/CakePurchaseSe
 import Carousel from "../../ui/Carousel";
 import { cakeWeights } from "../../constants/cakeConstants";
 import { getPayOnPickupError } from "../../util/orderUtils";
+import { getPublicProductById } from "../../services/productService";
 
 export default function CakeDetailsPage() {
+  //initialize navigation
   const location = useLocation();
-  const cake = location.state?.cake;
+  const navigate = useNavigate();
+
+  //get branch slug and product id
+  const { branchSlug, cakeId } = useParams();
+
+  //initialize branch path
+  const branchPath = `/home/${branchSlug}`;
+
+  //get product from navigation state
+  const initialCake =
+    location.state?.cake?._id === cakeId ? location.state.cake : null;
+
+  //initialize product states
+  const [cake, setCake] = useState(initialCake);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  //retrieve latest product details
+  useEffect(() => {
+    let ignore = false;
+
+    const fetchCake = async () => {
+      setLoading(true);
+      setError("");
+      setCake(null);
+
+      try {
+        //retrieve product using URL parameters
+        const product = await getPublicProductById(branchSlug, cakeId);
+
+        if (ignore) return;
+
+        //check product availability in database
+        if (!product) {
+          setError("Cake details not found.");
+          return;
+        }
+
+        //set latest product data
+        setCake(product);
+      } catch (error) {
+        if (!ignore) {
+          setError(
+            error.response?.data?.message || "Unable to retrieve cake details.",
+          );
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchCake();
+
+    //ignore outdated responses
+    return () => {
+      ignore = true;
+    };
+  }, [branchSlug, cakeId]);
 
   //check product availability
   const isAvailable = cake?.isAvailable === true;
@@ -55,13 +116,6 @@ export default function CakeDetailsPage() {
   ]);
 
   const [cakeMessage, setCakeMessage] = useState("");
-  const navigate = useNavigate();
-
-  //get branch slug from params
-  const { branchSlug } = useParams();
-
-  //initialize branch path
-  const branchPath = `/home/${branchSlug}`;
 
   //handle add to cart
   const handleAddToCart = () => {
@@ -99,11 +153,31 @@ export default function CakeDetailsPage() {
     navigate(`${branchPath}/cart`);
   };
 
-  if (!cake) {
+  //handle product loading
+  if (loading) {
     return (
-      <div className="p-8">
-        <p>Cake details not found.</p>
-        <Link to={branchPath + "/cakes"}>Back to Cakes</Link>
+      <div className="bg-surface flex min-h-96 items-center justify-center p-8">
+        <p className="text-tertiary">Loading cake details...</p>
+      </div>
+    );
+  }
+
+  //handle product error
+  if (error || !cake) {
+    return (
+      <div className="bg-surface flex min-h-96 flex-col items-center justify-center gap-4 p-8 text-center">
+        <h2 className="text-secondary text-xl font-semibold">
+          Cake Unavailable
+        </h2>
+
+        <p className="text-tertiary">{error || "Cake details not found."}</p>
+
+        <Link
+          to={`${branchPath}/cakes`}
+          className="text-primary font-medium hover:underline"
+        >
+          Back to Cakes
+        </Link>
       </div>
     );
   }
