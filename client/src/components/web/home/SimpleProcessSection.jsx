@@ -8,6 +8,7 @@ import {
   ChevronsRight,
   Check,
 } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
 
 const steps = [
   {
@@ -25,18 +26,23 @@ const steps = [
   {
     number: 3,
     title: "Order",
-    description: "Enter your details, select a pickup time and place your order.",
+    description:
+      "Enter your details, select a pickup time and place your order.",
     icon: CreditCard,
   },
   {
     number: 4,
     title: "Pickup",
-    description: "Complete your payment and collect your freshly prepared cake.",
+    description:
+      "Complete your payment and collect your freshly prepared cake.",
     icon: Package,
   },
 ];
 
 export default function SimpleProcessSection() {
+  const navigate = useNavigate();
+  const { branchSlug } = useParams();
+
   return (
     <div className="flex w-full flex-col items-center gap-2 px-4 py-12 md:px-10 md:py-10">
       {/* Section label */}
@@ -53,14 +59,14 @@ export default function SimpleProcessSection() {
       </p>
 
       {/* Process Steps */}
-      <div className="mt-6 grid w-full grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-8 grid w-full max-w-7xl grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
         {steps.map((step) => {
           const Icon = step.icon;
 
           return (
             <div key={step.number} className="relative">
               {/* Rectangle Card */}
-              <div className="relative flex h-100 flex-col items-center justify-center gap-4 rounded-xl border border-tertiary bg-white px-4 py-8 text-center shadow-sm">
+              <div className="border-tertiary relative flex h-100 flex-col items-center justify-center gap-4 rounded-xl border bg-white px-4 py-8 text-center shadow-sm">
                 {/* Step Number */}
                 <div className="absolute -top-3 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-sm font-semibold text-white">
                   {step.number}
@@ -90,9 +96,15 @@ export default function SimpleProcessSection() {
       </div>
 
       {/* View All Cakes Button */}
-      <CustomButton variant="outlined" size="sm" className="mt-6">
-        Browse Now
-      </CustomButton>
+      <div className="mt-6 w-fit">
+        <CustomButton
+          variant="outlined"
+          size="sm"
+          onClick={() => navigate(`/home/${branchSlug}/cakes`)}
+        >
+          Browse Now
+        </CustomButton>
+      </div>
     </div>
   );
 }
