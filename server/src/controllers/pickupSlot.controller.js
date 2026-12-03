@@ -4,7 +4,7 @@ import {
   generatePickupSlotsService,
   getAdminPickupSlotsByDateService,
   getAllPickupSlotsService,
-  getPublicPickupSlotsByDateService,
+  getPublicPickupSlotsService,
 } from "../services/pickupSlot.service.js";
 import { asyncHandler } from "../util/async.util.js";
 
@@ -23,7 +23,10 @@ export const generatePickupSlotsController = asyncHandler(async (req, res) => {
 
 //get all pickup dates for admin
 export const getAllPickupSlotsController = asyncHandler(async (req, res) => {
-  const pickupSlots = await getAllPickupSlotsService(req.user.branchId);
+  const pickupSlots = await getAllPickupSlotsService(
+    req.user.branchId,
+    req.query,
+  );
 
   res.status(200).json({
     message: "Pickup slots retrieved successfully",
@@ -46,20 +49,18 @@ export const getAdminPickupSlotsByDateController = asyncHandler(
   },
 );
 
-//get pickup slots by date for customer
-export const getPublicPickupSlotsByDateController = asyncHandler(
-  async (req, res) => {
-    const pickupSlots = await getPublicPickupSlotsByDateService(
-      req.params.slug,
-      req.params.date,
-    );
+//get pickup slots with filters for customer
+export const getPublicPickupSlotsController = asyncHandler(async (req, res) => {
+  const pickupSlots = await getPublicPickupSlotsService(
+    req.params.slug,
+    req.query,
+  );
 
-    res.status(200).json({
-      message: `Pickup slots of ${req.params.slug} on ${req.params.date} retrieved successfully`,
-      data: pickupSlots,
-    });
-  },
-);
+  res.status(200).json({
+    message: "Pickup slots retrieved successfully",
+    data: pickupSlots,
+  });
+});
 
 //deactivate pickup slot
 export const deactivatePickupSlotController = asyncHandler(async (req, res) => {
