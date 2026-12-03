@@ -28,6 +28,7 @@ export const loginUserService = async (data) => {
       email: user.email,
       role: user.role,
       branch: user.branch,
+      mustChangePassword: user.mustChangePassword,
     },
     token,
   };

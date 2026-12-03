@@ -4,6 +4,7 @@ import HomePage from "./pages/web/HomePage";
 import CakesPage from "./pages/web/CakesPage";
 import POSLayout from "./layouts/POSLayout";
 import LoginPage from "./pages/pos/LoginPage";
+import ChangePasswordPage from "./pages/pos/ChangePasswordPage";
 import DashboardPage from "./pages/pos/DashboardPage";
 import SalesPage from "./pages/pos/SalesPage";
 import OrdersPage from "./pages/pos/OrdersPage";
@@ -43,17 +44,44 @@ function App() {
           path="/"
           element={<Navigate to={`/home/${DEFAULT_BRANCH_SLUG}`} replace />}
         />
+
         <Route path="/home/:branchSlug" element={<WebLayout />}>
           <Route index element={<HomePage />} />
           <Route path="cakes" element={<CakesPage />} />
         </Route>
 
-        {/* POS */}
+        {/* POS Login */}
         <Route
           path="/login"
-          element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />}
+          element={
+            user ? (
+              <Navigate
+                to={user.mustChangePassword ? "/change-password" : "/dashboard"}
+                replace
+              />
+            ) : (
+              <LoginPage />
+            )
+          }
         />
 
+        {/* Change Password */}
+        <Route
+          path="/change-password"
+          element={
+            user ? (
+              user.mustChangePassword ? (
+                <ChangePasswordPage />
+              ) : (
+                <Navigate to="/dashboard" replace />
+              )
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+
+        {/* Protected POS Pages */}
         <Route element={<ProtectedRoute />}>
           <Route element={<POSLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
@@ -67,6 +95,12 @@ function App() {
             <Route path="/expenses" element={<ExpensesPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+          </Route>
+        </Route>
+
+        {/* Admin Only Pages */}
+        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+          <Route element={<POSLayout />}>
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
         </Route>
