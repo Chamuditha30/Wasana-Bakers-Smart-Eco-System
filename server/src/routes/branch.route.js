@@ -6,6 +6,7 @@ import {
   deleteBranchController,
   getAllBranchesController,
   getBranchByIdController,
+  getBranchBySlugController,
   updateBranchController,
 } from "../controllers/branch.controller.js";
 import {
@@ -43,6 +44,9 @@ router.get(
   requireAdmin,
   getBranchByIdController,
 );
+
+//get branch by slug for public
+router.get("/:slug", getBranchBySlugController);
 
 //update exist branch
 router.put(
