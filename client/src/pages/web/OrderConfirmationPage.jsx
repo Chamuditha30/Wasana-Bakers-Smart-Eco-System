@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
 
 import OrderSuccessHeaderSection from "../../components/web/order/OrderSuccessHeaderSection";
@@ -7,11 +7,6 @@ import BankPaymentSection from "../../components/web/order/BankPaymentSection";
 import ConfirmationActionsSection from "../../components/web/order/ConfirmationActionsSection";
 import BranchDetailsSection from "../../components/web/order/BranchDetailsSection";
 import OrderItemsSection from "../../components/web/order/OrderItemsSection";
-
-import {
-  getBranchById,
-  getBranchBySlug,
-} from "../../services/branchService";
 
 export default function OrderConfirmationPage() {
   const location = useLocation();
@@ -23,67 +18,23 @@ export default function OrderConfirmationPage() {
   const branchPath = `/home/${branchSlug}`;
 
   //retrieve order confirmation data
-  const { order, pickupDate, selectedPickupSlot } =
-    location.state || {};
+  const {
+    order: receivedOrder,
+    branch: receivedBranch,
+    pickupDate,
+    selectedPickupSlot,
+  } = location.state || {};
 
-  //initialize branch states
-  const [branch, setBranch] = useState(null);
-  const [branchLoading, setBranchLoading] = useState(true);
-  const [branchError, setBranchError] = useState("");
+  //retrieve order and branch details
+  const order = receivedOrder?.order ?? receivedOrder;
+  const branch = receivedBranch ?? receivedOrder?.branch;
 
-  //get branch id from created order
-  const branchId =
-    typeof order?.branch === "string"
-      ? order.branch
-      : order?.branch?._id;
-
-  //retrieve branch information
-  useEffect(() => {
-    if (!order || !branchSlug) {
-      setBranchLoading(false);
-      return;
-    }
-
-    let ignore = false;
-
-    const fetchBranch = async () => {
-      setBranchLoading(true);
-      setBranchError("");
-      setBranch(null);
-
-      try {
-        //prefer actual order branch id
-        const data = branchId
-          ? await getBranchById(branchId)
-          : await getBranchBySlug(branchSlug);
-
-        if (!ignore) {
-          setBranch(data);
-        }
-      } catch (error) {
-        if (!ignore) {
-          setBranchError(
-            error.response?.data?.message ||
-              "Unable to retrieve branch details",
-          );
-        }
-      } finally {
-        if (!ignore) {
-          setBranchLoading(false);
-        }
-      }
-    };
-
-    fetchBranch();
-
-    //ignore outdated responses
-    return () => {
-      ignore = true;
-    };
-  }, [order, branchId, branchSlug]);
-
-  //handle missing order details
-  if (!order) {
+  //handle missing or invalid order details
+  if (
+    !order?.orderRef ||
+    typeof order.totalAmount !== "number" ||
+    !Number.isFinite(order.totalAmount)
+  ) {
     return (
       <main className="bg-surface min-h-screen px-4 py-10">
         <div className="mx-auto max-w-xl space-y-4 text-center">
@@ -146,6 +97,19 @@ export default function OrderConfirmationPage() {
     createdAt: order.createdAt,
   };
 
+  //verify branch details
+  const hasBranchDetails = Boolean(
+    branch?.name &&
+    branch?.address &&
+    branch?.phone
+  );
+
+  //verify PDF requirements
+  const pdfDisabled =
+    !hasBranchDetails ||
+    (orderDetails.paymentMethod === "bank_transfer" &&
+      !bankDetails);
+
   return (
     <main className="bg-surface min-h-screen px-4 py-10 md:px-8">
       <div className="mx-auto max-w-xl space-y-6">
@@ -155,25 +119,18 @@ export default function OrderConfirmationPage() {
         {/* order details */}
         <OrderDetailsSection order={orderDetails} />
 
-        {/* branch loading */}
-        {branchLoading && (
-          <p className="text-center text-sm text-gray-500">
-            Loading branch details...
-          </p>
-        )}
-
-        {/* branch error */}
-        {branchError && (
+        {/* branch details unavailable */}
+        {!hasBranchDetails && (
           <p
             role="alert"
             className="rounded-lg bg-red-50 p-3 text-sm text-red-600"
           >
-            {branchError}
+            Branch details are unavailable.
           </p>
         )}
 
         {/* pickup branch details */}
-        {branch && (
+        {hasBranchDetails && (
           <BranchDetailsSection branch={branch} />
         )}
 
@@ -181,15 +138,14 @@ export default function OrderConfirmationPage() {
         <OrderItemsSection items={orderDetails.items} />
 
         {/* bank payment instructions */}
-        {orderDetails.paymentMethod === "bank_transfer" &&
-          !branchLoading && (
-            <BankPaymentSection order={orderDetails} />
-          )}
+        {orderDetails.paymentMethod === "bank_transfer" && (
+          <BankPaymentSection order={orderDetails} />
+        )}
 
         {/* confirmation actions */}
         <ConfirmationActionsSection
           order={orderDetails}
-          pdfDisabled={branchLoading || !branch}
+          pdfDisabled={pdfDisabled}
         />
       </div>
     </main>

@@ -292,7 +292,10 @@ export default function CheckoutPage() {
 
     try {
       //create online order
-      const order = await createOnlineOrder(branchSlug, orderData);
+      const result = await createOnlineOrder(branchSlug, orderData);
+
+      //retrieve order and branch details
+      const { order, branch: orderBranch } = result;
 
       //get selected pickup slot details
       const selectedPickupSlot = pickupSlots.find(
@@ -306,6 +309,7 @@ export default function CheckoutPage() {
       navigate(`/home/${branchSlug}/order-confirmation`, {
         state: {
           order,
+          branch: orderBranch,
           pickupDate,
           selectedPickupSlot,
         },
