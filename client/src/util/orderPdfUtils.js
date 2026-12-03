@@ -94,22 +94,9 @@ export const downloadOrderPDF = async (order) => {
   //business heading
   writeText("HORANA", brandX, y + 5, 9, colors.brown, true);
 
-  writeText(
-    "Wasana Bakers",
-    brandX,
-    y + 13,
-    21,
-    colors.red,
-    true,
-  );
+  writeText("Wasana Bakers", brandX, y + 13, 21, colors.red, true);
 
-  writeText(
-    "Order Confirmation",
-    brandX,
-    y + 20,
-    11,
-    colors.gray,
-  );
+  writeText("Order Confirmation", brandX, y + 20, 11, colors.gray);
 
   y += 30;
 
@@ -123,20 +110,11 @@ export const downloadOrderPDF = async (order) => {
   //order reference
   writeText("ORDER REFERENCE", margin, y, 9, colors.gray);
 
-  writeText(
-    order.reference,
-    margin,
-    y + 8,
-    20,
-    colors.brown,
-    true,
-  );
+  writeText(order.reference, margin, y + 8, 20, colors.brown, true);
 
   //order creation date
   if (order.createdAt) {
-    const createdDate = new Date(
-      order.createdAt,
-    ).toLocaleDateString("en-GB", {
+    const createdDate = new Date(order.createdAt).toLocaleDateString("en-GB", {
       timeZone: "Asia/Colombo",
       day: "2-digit",
       month: "long",
@@ -160,10 +138,7 @@ export const downloadOrderPDF = async (order) => {
     theme: "plain",
 
     body: [
-      [
-        "CUSTOMER",
-        "PICKUP SCHEDULE",
-      ],
+      ["CUSTOMER", "PICKUP SCHEDULE"],
       [
         order.customerName || "Not available",
         order.pickupDate || "Not available",
@@ -210,32 +185,15 @@ export const downloadOrderPDF = async (order) => {
   );
 
   const branchHeight =
-    25 +
-    branchNameLines.length * 6 +
-    addressLines.length * 5;
+    25 + branchNameLines.length * 6 + addressLines.length * 5;
 
   ensureSpace(branchHeight + 12);
 
   //highlight pickup branch
   doc.setFillColor(...colors.cream);
-  doc.roundedRect(
-    margin,
-    y,
-    contentWidth,
-    branchHeight,
-    2,
-    2,
-    "F",
-  );
+  doc.roundedRect(margin, y, contentWidth, branchHeight, 2, 2, "F");
 
-  writeText(
-    "COLLECT YOUR ORDER AT",
-    margin + 6,
-    y + 7,
-    9,
-    colors.gray,
-    true,
-  );
+  writeText("COLLECT YOUR ORDER AT", margin + 6, y + 7, 9, colors.gray, true);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
@@ -262,14 +220,7 @@ export const downloadOrderPDF = async (order) => {
   //order items heading
   ensureSpace(30);
 
-  writeText(
-    "Order Summary",
-    margin,
-    y,
-    13,
-    colors.brown,
-    true,
-  );
+  writeText("Order Summary", margin, y, 13, colors.brown, true);
 
   y += 5;
 
@@ -284,18 +235,14 @@ export const downloadOrderPDF = async (order) => {
 
     theme: "plain",
 
-    head: [
-      ["Product", "Weight", "Qty", "Amount (Rs.)"],
-    ],
+    head: [["Product", "Weight", "Qty", "Amount (Rs.)"]],
 
     body: (order.items || []).map((item) => [
       item.message
         ? `${item.productName}\nMessage: ${item.message}`
         : item.productName,
 
-      item.pricingType === "by_weight"
-        ? `${item.weight} kg`
-        : "-",
+      item.pricingType === "by_weight" ? `${item.weight} kg` : "-",
 
       item.quantity,
 
@@ -333,18 +280,10 @@ export const downloadOrderPDF = async (order) => {
   //payment summary
   ensureSpace(38);
 
-  writeText(
-    "Payment Method",
-    margin,
-    y + 5,
-    9,
-    colors.gray,
-  );
+  writeText("Payment Method", margin, y + 5, 9, colors.gray);
 
   writeText(
-    order.paymentMethod === "bank_transfer"
-      ? "Bank Transfer"
-      : "Pay on Pickup",
+    order.paymentMethod === "bank_transfer" ? "Bank Transfer" : "Pay on Pickup",
     margin,
     y + 10,
     11,
@@ -352,12 +291,7 @@ export const downloadOrderPDF = async (order) => {
     true,
   );
 
-  writeText(
-    `Order: ${formatStatus(order.status)}`,
-    margin,
-    y + 17,
-    10,
-  );
+  writeText(`Order: ${formatStatus(order.status)}`, margin, y + 17, 10);
 
   writeText(
     `Payment: ${formatStatus(order.paymentStatus)}`,
@@ -368,29 +302,13 @@ export const downloadOrderPDF = async (order) => {
 
   //highlight total amount
   const totalBoxWidth = 85;
-  const totalBoxX =
-    pageWidth - margin - totalBoxWidth;
+  const totalBoxX = pageWidth - margin - totalBoxWidth;
 
   doc.setFillColor(...colors.red);
 
-  doc.roundedRect(
-    totalBoxX,
-    y,
-    totalBoxWidth,
-    29,
-    2,
-    2,
-    "F",
-  );
+  doc.roundedRect(totalBoxX, y, totalBoxWidth, 29, 2, 2, "F");
 
-  writeText(
-    "TOTAL AMOUNT",
-    totalBoxX + 6,
-    y + 9,
-    9,
-    colors.white,
-    true,
-  );
+  writeText("TOTAL AMOUNT", totalBoxX + 6, y + 9, 9, colors.white, true);
 
   const totalText = `Rs. ${formatAmount(order.total)}`;
 
@@ -400,8 +318,7 @@ export const downloadOrderPDF = async (order) => {
   doc.setFontSize(totalFontSize);
 
   while (
-    doc.getTextWidth(totalText) >
-      totalBoxWidth - 12 &&
+    doc.getTextWidth(totalText) > totalBoxWidth - 12 &&
     totalFontSize > 9
   ) {
     totalFontSize--;
@@ -451,16 +368,10 @@ export const downloadOrderPDF = async (order) => {
             ["Bank Branch", bank.bankBranch],
             ["Account Number", bank.accountNumber],
             ["Payment Reference", order.reference],
-            [
-              "Amount to Pay",
-              `Rs. ${formatAmount(order.total)}`,
-            ],
+            ["Amount to Pay", `Rs. ${formatAmount(order.total)}`],
           ]
         : [
-            [
-              "Bank Details",
-              "Contact bakery for verified details",
-            ],
+            ["Bank Details", "Contact bakery for verified details"],
             ["Payment Reference", order.reference],
           ],
 
@@ -488,11 +399,7 @@ export const downloadOrderPDF = async (order) => {
       },
 
       didParseCell: (data) => {
-        if (
-          data.section === "body" &&
-          bank &&
-          data.row.index === 3
-        ) {
+        if (data.section === "body" && bank && data.row.index === 3) {
           data.cell.styles.fillColor = colors.cream;
 
           if (data.column.index === 1) {
@@ -523,6 +430,79 @@ export const downloadOrderPDF = async (order) => {
   }
 
   //thank you message
+
+  //display pay on pickup instructions
+  if (order.paymentMethod === "pay_on_pickup") {
+    ensureSpace(43);
+
+    autoTable(doc, {
+      startY: y,
+      margin: {
+        left: margin,
+        right: margin,
+        bottom: 20,
+      },
+
+      theme: "plain",
+
+      head: [
+        [
+          {
+            content: "PAYMENT ON PICKUP",
+            colSpan: 2,
+          },
+        ],
+      ],
+
+      body: [
+        ["Amount Payable", `Rs. ${formatAmount(order.total)}`],
+        [
+          {
+            content:
+              "Please complete your payment at the selected Wasana Bakers branch when collecting your order.",
+            colSpan: 2,
+          },
+        ],
+        [
+          {
+            content: "Present your order reference to the cashier.",
+            colSpan: 2,
+          },
+        ],
+      ],
+
+      headStyles: {
+        fillColor: colors.brown,
+        textColor: colors.white,
+        fontStyle: "bold",
+      },
+
+      styles: {
+        fontSize: 10,
+        cellPadding: 3,
+        overflow: "linebreak",
+      },
+
+      didParseCell: (data) => {
+        if (data.section === "body" && data.row.index === 0) {
+          data.cell.styles.fillColor = colors.cream;
+          data.cell.styles.fontStyle = "bold";
+
+          if (data.column.index === 1) {
+            data.cell.styles.textColor = colors.red;
+            data.cell.styles.fontSize = 16;
+            data.cell.styles.halign = "right";
+          }
+        }
+      },
+
+      pageBreak: "avoid",
+      rowPageBreak: "avoid",
+    });
+
+    y = doc.lastAutoTable.finalY + 10;
+  }
+
   ensureSpace(25);
 
   doc.setDrawColor(220, 215, 210);
@@ -534,12 +514,9 @@ export const downloadOrderPDF = async (order) => {
   doc.setFontSize(11);
   doc.setTextColor(...colors.brown);
 
-  doc.text(
-    "Thank you for choosing Wasana Bakers.",
-    pageWidth / 2,
-    y + 9,
-    { align: "center" },
-  );
+  doc.text("Thank you for choosing Wasana Bakers.", pageWidth / 2, y + 9, {
+    align: "center",
+  });
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
@@ -568,12 +545,9 @@ export const downloadOrderPDF = async (order) => {
       pageHeight - 9,
     );
 
-    doc.text(
-      `${page} / ${pageCount}`,
-      pageWidth - margin,
-      pageHeight - 9,
-      { align: "right" },
-    );
+    doc.text(`${page} / ${pageCount}`, pageWidth - margin, pageHeight - 9, {
+      align: "right",
+    });
   }
 
   //download PDF
