@@ -1,6 +1,7 @@
 import React from "react";
 import CustomButton from "./CustomButton";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import Carousel from "./Carousel";
 
 export default function PublicCakeCard({
   cake,
@@ -8,10 +9,13 @@ export default function PublicCakeCard({
   description,
   status,
   price,
-  image,
+  images = [],
 }) {
-
+  //initialize navigation
   const navigate = useNavigate();
+
+  //get branch slug from params
+  const { branchSlug } = useParams();
 
   return (
     <div className="bg-surface group relative cursor-pointer overflow-hidden rounded-xl transition-shadow duration-300 ease-out hover:shadow-lg">
@@ -20,27 +24,32 @@ export default function PublicCakeCard({
       >
         {status}
       </p>
-      <img
-        src={image}
-        alt="Cake Image"
-        className="aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
-      />
+
+      <div className="transition-transform duration-500 ease-out group-hover:scale-110">
+        <Carousel images={images} />
+      </div>
 
       <div className="bg-surface p-4">
-        <p className="text-secondary text-2xl font-semibold">{name}</p>
-        <p className="text-tertiary min-h-14 text-lg">{description}</p>
+        <p className="text-secondary text-lg font-semibold md:text-2xl">
+          {name}
+        </p>
+        <p className="text-tertiary min-h-14 md:text-lg">{description}</p>
 
         <div className="mt-4 flex items-center gap-4">
           <div className="w-1/2">
-            <p className="text-tertiary text-lg">From</p>
-            <p className="text-2xl font-semibold">{price}</p>
+            <p className="text-tertiary md:text-lg">From</p>
+            <p className="text-lg font-semibold md:text-2xl">{price}</p>
           </div>
           <CustomButton
-            onClick={() => 
-              navigate(`/cakes/${cake.id}`, {
-                state: { cake: cake},
-              })
-            }
+            onClick={() => {
+              const cakeId = cake?._id ?? cake?.id;
+
+              if (!cakeId) return;
+
+              navigate(`/home/${branchSlug}/cakes/${cakeId}`, {
+                state: { cake },
+              });
+            }}
           >
             View Details
           </CustomButton>

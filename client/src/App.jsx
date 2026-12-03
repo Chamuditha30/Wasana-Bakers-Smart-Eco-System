@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import WebLayout from "./layouts/WebLayout";
 import HomePage from "./pages/web/HomePage";
 import CakesPage from "./pages/web/CakesPage";
@@ -16,36 +16,75 @@ import ExpensesPage from "./pages/pos/ExpensesPage";
 import ReportsPage from "./pages/pos/ReportsPage";
 import NotificationsPage from "./pages/pos/NotificationsPage";
 import SettingsPage from "./pages/pos/SettingsPage";
+
 import CakeDetailsPage from "./pages/web/CakeDetailsPage";
 import CartPage from "./pages/web/CartPage";
+import CheckoutPage from "./pages/web/CheckoutPage";
+import OrderConfirmationPage from "./pages/web/OrderConfirmationPage";
+import TrackOrderPage from "./pages/web/TrackOrderPage";
+
+import { useAuth } from "./hooks/useAuth";
+import ProtectedRoute from "./components/auth/ProtectedRoute";
+import { LoaderCircle } from "lucide-react";
+
+//initialize default branch slug
+const DEFAULT_BRANCH_SLUG = "wasana-bakers-anuradhapura";
 
 function App() {
+  //initialize auth
+  const { user, loading } = useAuth();
+
+  //wait for initial authentication check
+  if (loading)
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-white">
+        <LoaderCircle size={40} className="text-primary animate-spin" />
+      </div>
+    );
+
   return (
     <BrowserRouter>
       <Routes>
         {/* Public */}
-        <Route element={<WebLayout />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/cakes" element={<CakesPage />} />
-          <Route path="/cakes/:cakeId" element={<CakeDetailsPage />} />
-          <Route path="/cart" element={<CartPage />} />
+        <Route
+          path="/"
+          element={<Navigate to={`/home/${DEFAULT_BRANCH_SLUG}`} replace />}
+        />
+
+        <Route path="/home/:branchSlug" element={<WebLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="cakes" element={<CakesPage />} />
+          <Route path="cakes/:cakeId" element={<CakeDetailsPage />} />
+          <Route path="cart" element={<CartPage />} />
+          <Route path="checkout" element={<CheckoutPage />} />
+          <Route
+            path="order-confirmation"
+            element={<OrderConfirmationPage />}
+          />
+          <Route path="track-order" element={<TrackOrderPage />} />
         </Route>
 
         {/* POS */}
-        <Route element={<POSLayout />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/sales" element={<SalesPage />} />
-          <Route path="/orders" element={<OrdersPage />} />
-          <Route path="/products" element={<ProductsPage />} />
-          <Route path="/inventory" element={<InventoryPage />} />
-          <Route path="/payments" element={<PaymentsPage />} />
-          <Route path="/pickup-slots" element={<PickupSlotsPage />} />
-          <Route path="/customers" element={<CustomersPage />} />
-          <Route path="/expenses" element={<ExpensesPage />} />
-          <Route path="/reports" element={<ReportsPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+        <Route
+          path="/login"
+          element={user ? <Navigate to="/dashboard" replace /> : <LoginPage />}
+        />
+
+        <Route element={<ProtectedRoute />}>
+          <Route element={<POSLayout />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/sales" element={<SalesPage />} />
+            <Route path="/orders" element={<OrdersPage />} />
+            <Route path="/products" element={<ProductsPage />} />
+            <Route path="/inventory" element={<InventoryPage />} />
+            <Route path="/payments" element={<PaymentsPage />} />
+            <Route path="/pickup-slots" element={<PickupSlotsPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/expenses" element={<ExpensesPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>
