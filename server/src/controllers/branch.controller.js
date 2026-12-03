@@ -5,6 +5,7 @@ import {
   deactivateBranchService,
   deleteBranchService,
   getAllBranchesService,
+  getBranchBySlugService,
   getBranchService,
   updateBranchService,
 } from "../services/branch.service.js";
@@ -32,6 +33,16 @@ export const getAllBranchesController = asyncHandler(async (req, res) => {
 //get branch by id
 export const getBranchByIdController = asyncHandler(async (req, res) => {
   const branch = await getBranchService(req.params.branchId);
+
+  res.status(200).json({
+    message: "Branch retrieved successfully",
+    data: branch,
+  });
+});
+
+//get branch by slug for public
+export const getBranchBySlugController = asyncHandler(async (req, res) => {
+  const branch = await getBranchBySlugService(req.params.slug);
 
   res.status(200).json({
     message: "Branch retrieved successfully",

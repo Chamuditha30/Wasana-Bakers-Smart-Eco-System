@@ -52,6 +52,19 @@ export const getBranchService = async (branchId) => {
   return branch;
 };
 
+//get branch by slug for public
+export const getBranchBySlugService = async (slug) => {
+  //find active branch by slug
+  const branch = await Branch.findOne({
+    slug,
+    isActive: true,
+  });
+
+  if (!branch) throw createError("Branch not found", 404);
+
+  return branch;
+};
+
 //update exist branch
 export const updateBranchService = async (branchId, data) => {
   //check branch exist
