@@ -4,6 +4,7 @@ import { createError } from "../util/error.util.js";
 import { generateTemporaryPassword } from "../util/generate.util.js";
 
 //create new user
+//create new user
 export const createUserService = async (branch, data) => {
   //extract data
   const { name, email, role } = data;
@@ -25,7 +26,13 @@ export const createUserService = async (branch, data) => {
     branch,
   });
 
-  return { user, temporaryPassword };
+  //exclude password
+  const { password, ...userData } = user.toObject();
+
+  return {
+    user: userData,
+    temporaryPassword,
+  };
 };
 
 //change password

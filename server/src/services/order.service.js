@@ -19,6 +19,9 @@ export const createOrderService = async (branchValue, data, source) => {
     //initialize order
     let order;
 
+    //initialize branch
+    let branch;
+
     //start transaction session
     await session.withTransaction(async () => {
       //validate order source
@@ -26,8 +29,6 @@ export const createOrderService = async (branchValue, data, source) => {
         throw createError("Invalid order source", 400);
 
       //find branch
-      let branch;
-
       if (source === "online") {
         //find branch using slug
         branch = await Branch.findOne({
@@ -143,7 +144,7 @@ export const createOrderService = async (branchValue, data, source) => {
       );
     });
 
-    return order;
+    return { order, branch };
   } finally {
     //end transaction session
     await session.endSession();
@@ -315,7 +316,7 @@ export const trackOrderByRefService = async (orderRef) => {
   const payment = await Payment.findOne({
     order: order._id,
   })
-    .select("amount status confirmedAt createdAt")
+    .select("amount paymentStatus confirmedAt createdAt")
     .lean();
 
   return { order, payment };
@@ -361,7 +362,7 @@ export const updateOrderStatusService = async (_id, branch, orderStatus) => {
   }
 
   //update order status
-  order.start = orderStatus;
+  order.orderStatus = orderStatus;
 
   await order.save();
 

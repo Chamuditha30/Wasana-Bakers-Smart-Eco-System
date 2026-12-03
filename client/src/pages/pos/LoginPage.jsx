@@ -42,9 +42,13 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await login(data);
+      const loggedInUser = await login(data);
 
-      navigate("/dashboard", { replace: true });
+      if (loggedInUser.mustChangePassword) {
+        navigate("/change-password", { replace: true });
+      } else {
+        navigate("/dashboard", { replace: true });
+      }
     } catch (error) {
       setError(
         error.response?.data?.message || "Unable to login. Please try again.",
@@ -104,7 +108,10 @@ export default function LoginPage() {
           {loading ? "Logging in..." : "Login"}
         </CustomButton>
 
-        <p className="text-tertiary">Forgot Password?</p>
+        <p className="text-tertiary">
+          Forgot Password? Please contact your branch admin and reset your
+          password
+        </p>
       </form>
     </div>
   );
