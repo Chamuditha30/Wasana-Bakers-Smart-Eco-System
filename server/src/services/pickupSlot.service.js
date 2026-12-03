@@ -82,10 +82,51 @@ export const generatePickupSlotsService = async (branchId, date) => {
   return await PickupSlot.insertMany(slots);
 };
 
-//get all pickup dates for admin
-export const getAllPickupSlotsService = async (branch) => {
+//get all pickup slots with filters
+export const getAllPickupSlotsService = async (branch, filters) => {
+  //extract filters
+  const { startDate, endDate } = filters;
+
+  //initialize query with branch
+  const query = { branch };
+
+  //filter by pickup date
+  if (startDate || endDate) {
+    query.date = {};
+
+    if (startDate) {
+      const start = new Date(`${startDate}T00:00:00.000+05:30`);
+
+      if (Number.isNaN(start.getTime()))
+        throw createError("Invalid start date", 400);
+
+      query.date.$gte = start;
+    }
+
+    if (endDate) {
+      const end = new Date(`${endDate}T00:00:00.000+05:30`);
+
+      if (Number.isNaN(end.getTime()))
+        throw createError("Invalid end date", 400);
+
+      //include the entire ending date
+      end.setTime(end.getTime() + 24 * 60 * 60 * 1000);
+
+      query.date.$lt = end;
+    }
+  }
+
+  //validate date range
+  if (
+    startDate &&
+    endDate &&
+    new Date(`${startDate}T00:00:00.000+05:30`) >
+      new Date(`${endDate}T00:00:00.000+05:30`)
+  )
+    throw createError("Invalid date range", 400);
+
   //get all pickup slots
-  const slots = await PickupSlot.find({ branch }).sort({
+  const slots = await PickupSlot.find(query).sort({
     date: 1,
     startTime: 1,
   });
@@ -133,13 +174,24 @@ export const getAdminPickupSlotsByDateService = async (branch, date) => {
   }));
 };
 
-//get pickup slots by date for customer
-export const getPublicPickupSlotsByDateService = async (slug, date) => {
-  //validate date
-  if (!validateDate(date)) throw createError("Invalid pickup date", 400);
+//get pickup slots with filters for customer
+export const getPublicPickupSlotsService = async (slug, filters) => {
+  //extract filters
+  const { startDate, endDate } = filters;
 
-  //convert date
-  const selectedDate = convertToDate(date);
+  //validate dates
+  if (!startDate || !validateDate(startDate))
+    throw createError("Invalid pickup start date", 400);
+
+  if (!endDate || !validateDate(endDate))
+    throw createError("Invalid pickup end date", 400);
+
+  //convert dates
+  const start = convertToDate(startDate);
+  const end = convertToDate(endDate);
+
+  //validate date range
+  if (start > end) throw createError("Invalid date range", 400);
 
   //find branch by slug
   const branch = await Branch.findOne({
@@ -149,15 +201,21 @@ export const getPublicPickupSlotsByDateService = async (slug, date) => {
 
   if (!branch) throw createError("Branch not found or inactive", 404);
 
+  //include the entire ending date
+  end.setDate(end.getDate() + 1);
+
   //get pickup slots
   const slots = await PickupSlot.find({
     branch: branch._id,
-    date: selectedDate,
+    date: {
+      $gte: start,
+      $lt: end,
+    },
     isActive: true,
     $expr: {
       $lt: ["$bookedCount", "$capacity"],
     },
-  }).sort({ startTime: 1 });
+  }).sort({ date: 1, startTime: 1 });
 
   //add available capacity
   return slots.map((slot) => ({
