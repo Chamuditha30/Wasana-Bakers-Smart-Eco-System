@@ -30,7 +30,7 @@ export const validateInventoryStatus = (available, lowStockThreshold) => {
 export const updateFilters = (prev, name, value) => ({
   ...prev,
   [name]: value,
-  page: 1,
+  ...(name !== "page" && { page: 1 }),
 });
 
 //reset filters
