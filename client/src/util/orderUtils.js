@@ -224,3 +224,60 @@ export const getPaymentStatusStyle = (status) => {
 
   return styles[status] || "bg-gray-100 text-gray-700";
 };
+
+//get current Sri Lankan date and time
+export const getSriLankaDateTime = () => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+
+  const getPart = (type) =>
+    parts.find((part) => part.type === type)?.value;
+
+  return {
+    date: `${getPart("year")}-${getPart("month")}-${getPart("day")}`,
+    time: `${getPart("hour")}:${getPart("minute")}`,
+  };
+};
+
+//check whether pickup date is in the past
+export const isPastPickupDate = (date) => {
+  const today = getSriLankaDateTime().date;
+
+  return Boolean(date && date < today);
+};
+
+//check whether a pickup slot is still bookable
+export const isPickupSlotBookable = (date, slot) => {
+  if (!date || !slot?.startTime) return false;
+
+  const now = getSriLankaDateTime();
+
+  //reject previous dates
+  if (date < now.date) return false;
+
+  //reject slots that have already started today
+  if (date === now.date && slot.startTime <= now.time) {
+    return false;
+  }
+
+  //reject inactive slots
+  if (slot.isActive === false) return false;
+
+  //reject full slots
+  if (
+    slot.capacity != null &&
+    slot.bookedCount != null &&
+    slot.bookedCount >= slot.capacity
+  ) {
+    return false;
+  }
+
+  return true;
+};

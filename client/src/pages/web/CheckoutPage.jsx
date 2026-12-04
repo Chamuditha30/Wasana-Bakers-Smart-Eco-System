@@ -13,6 +13,8 @@ import {
   validateOnlineOrder,
   prepareOnlineOrderData,
   getPayOnPickupError,
+  isPastPickupDate,
+  isPickupSlotBookable,
 } from "../../util/orderUtils";
 
 import { useParams, useNavigate } from "react-router-dom";
@@ -128,6 +130,14 @@ export default function CheckoutPage() {
       return;
     }
 
+    //prevent retrieving past pickup dates
+    if (isPastPickupDate(pickupDate)) {
+      setPickupLoading(false);
+      setPickupFetchError("Please select today or a future pickup date.");
+
+      return;
+    }
+
     let ignore = false;
 
     //fetch pickup slots
@@ -138,7 +148,12 @@ export default function CheckoutPage() {
         const slots = await getPublicPickupSlotsByDate(branchSlug, pickupDate);
 
         if (!ignore) {
-          setPickupSlots(slots);
+          //remove expired and unavailable pickup slots
+          const availableSlots = slots.filter((slot) =>
+            isPickupSlotBookable(pickupDate, slot),
+          );
+
+          setPickupSlots(availableSlots);
         }
       } catch (error) {
         if (!ignore) {
@@ -267,15 +282,29 @@ export default function CheckoutPage() {
       return;
     }
 
+    //retrieve selected pickup slot
+    const selectedSlot = pickupSlots.find((slot) => slot._id === pickupSlot);
+
+    //verify pickup date
+    if (!pickupDate || isPastPickupDate(pickupDate)) {
+      setErrors({
+        pickupSlot: "Please select a valid pickup date.",
+      });
+
+      return;
+    }
+
     //verify selected pickup slot
     if (
       pickupLoading ||
       pickupFetchError ||
-      !pickupSlots.some((slot) => slot._id === pickupSlot)
+      !selectedSlot ||
+      !isPickupSlotBookable(pickupDate, selectedSlot)
     ) {
       setErrors({
-        pickupSlot: "Please select an available pickup slot",
+        pickupSlot: "This pickup slot is unavailable. Please select another.",
       });
+
       return;
     }
 

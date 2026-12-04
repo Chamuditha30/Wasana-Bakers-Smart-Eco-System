@@ -1,6 +1,9 @@
 import React from "react";
 import { MapPin, Clock3 } from "lucide-react";
 import CustomInput from "../../../ui/CustomInput";
+import {
+  getSriLankaDateTime,
+} from "../../../util/orderUtils";
 
 export default function PickupSection({
   pickupDate,
@@ -31,6 +34,7 @@ export default function PickupSection({
           label="Pickup Date"
           type="date"
           name="pickupDate"
+          min={getSriLankaDateTime().date}
           value={pickupDate}
           onChange={(e) => setPickupDate(e.target.value)}
           required
