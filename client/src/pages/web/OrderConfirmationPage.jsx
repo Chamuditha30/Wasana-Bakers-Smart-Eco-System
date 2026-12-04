@@ -1,12 +1,12 @@
 import React from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
-
 import OrderSuccessHeaderSection from "../../components/web/order/OrderSuccessHeaderSection";
 import OrderDetailsSection from "../../components/web/order/OrderDetailsSection";
 import BankPaymentSection from "../../components/web/order/BankPaymentSection";
 import ConfirmationActionsSection from "../../components/web/order/ConfirmationActionsSection";
 import BranchDetailsSection from "../../components/web/order/BranchDetailsSection";
 import OrderItemsSection from "../../components/web/order/OrderItemsSection";
+import useBranch from "../../hooks/useBranch";
 
 export default function OrderConfirmationPage() {
   const location = useLocation();
@@ -25,9 +25,26 @@ export default function OrderConfirmationPage() {
     selectedPickupSlot,
   } = location.state || {};
 
-  //retrieve order and branch details
+  //retrieve order details
   const order = receivedOrder?.order ?? receivedOrder;
-  const branch = receivedBranch ?? receivedOrder?.branch;
+
+  //retrieve branch from order response
+  const responseBranch = receivedBranch ?? receivedOrder?.branch;
+
+  //check returned branch details
+  const hasResponseBranch = Boolean(
+    responseBranch?.name && responseBranch?.address && responseBranch?.phone,
+  );
+
+  //retrieve public branch details if required
+  const {
+    branch: publicBranch,
+    loading: branchLoading,
+    error: branchError,
+  } = useBranch(hasResponseBranch ? undefined : branchSlug);
+
+  //select available branch information
+  const branch = hasResponseBranch ? responseBranch : publicBranch;
 
   //handle missing or invalid order details
   if (
@@ -58,10 +75,7 @@ export default function OrderConfirmationPage() {
 
   //prepare bank details for display and PDF
   const bankDetails =
-    bank?.bankName &&
-    bank?.accountName &&
-    bank?.accountNumber &&
-    bank?.branch
+    bank?.bankName && bank?.accountName && bank?.accountNumber && bank?.branch
       ? {
           bankName: bank.bankName,
           accountName: bank.accountName,
@@ -99,16 +113,14 @@ export default function OrderConfirmationPage() {
 
   //verify branch details
   const hasBranchDetails = Boolean(
-    branch?.name &&
-    branch?.address &&
-    branch?.phone
+    branch?.name && branch?.address && branch?.phone,
   );
 
   //verify PDF requirements
   const pdfDisabled =
+    (!hasResponseBranch && branchLoading) ||
     !hasBranchDetails ||
-    (orderDetails.paymentMethod === "bank_transfer" &&
-      !bankDetails);
+    (orderDetails.paymentMethod === "bank_transfer" && !bankDetails);
 
   return (
     <main className="bg-surface min-h-screen px-4 py-10 md:px-8">
@@ -119,20 +131,25 @@ export default function OrderConfirmationPage() {
         {/* order details */}
         <OrderDetailsSection order={orderDetails} />
 
+        {/* branch loading */}
+        {!hasResponseBranch && branchLoading && (
+          <p className="text-center text-sm text-gray-500">
+            Loading branch details...
+          </p>
+        )}
+
         {/* branch details unavailable */}
-        {!hasBranchDetails && (
+        {!branchLoading && !hasBranchDetails && (
           <p
             role="alert"
             className="rounded-lg bg-red-50 p-3 text-sm text-red-600"
           >
-            Branch details are unavailable.
+            {branchError || "Branch details are unavailable."}
           </p>
         )}
 
         {/* pickup branch details */}
-        {hasBranchDetails && (
-          <BranchDetailsSection branch={branch} />
-        )}
+        {hasBranchDetails && <BranchDetailsSection branch={branch} />}
 
         {/* order items */}
         <OrderItemsSection items={orderDetails.items} />
