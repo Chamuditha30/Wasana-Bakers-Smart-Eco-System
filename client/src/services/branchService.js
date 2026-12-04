@@ -14,17 +14,11 @@ export const getBranchById = async (branchId) => {
   return response.data.data;
 };
 
-//get branch by slug
+//get public branch by slug
 export const getBranchBySlug = async (branchSlug) => {
-  const branches = await getAllBranches();
-
-  const branch = branches.find(
-    (branch) => branch.slug === branchSlug,
+  const response = await api.get(
+    `/branch/public/${branchSlug}`,
   );
 
-  if (!branch) {
-    throw new Error("Branch not found");
-  }
-
-  return branch;
+  return response.data.data;
 };
