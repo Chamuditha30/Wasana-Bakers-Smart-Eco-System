@@ -149,9 +149,7 @@ export const getPayOnPickupError = (cartItems) => {
   }
 
   return "";
-  initialOrderFilters,
-  nextOrderStatuses,
-} from "../constants/orderConstants";
+};
 
 // update filters
 export const updateOrderFilters = (prev, name, value) => ({
