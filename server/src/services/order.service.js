@@ -151,9 +151,9 @@ export const createOrderService = async (branchValue, data, source) => {
   }
 };
 
-//get all orders with filters
+// get all orders with filters
 export const getAllOrdersService = async (branch, filters) => {
-  //extract filters
+  // extract filters
   const {
     status,
     source,
@@ -164,10 +164,10 @@ export const getAllOrdersService = async (branch, filters) => {
     limit = 20,
   } = filters;
 
-  //initialize query with branch
+  // initialize query with branch
   const query = { branch };
 
-  //validate order status
+  // validate order status
   const allowedStatuses = [
     "pending",
     "confirmed",
@@ -184,16 +184,15 @@ export const getAllOrdersService = async (branch, filters) => {
     query.orderStatus = status;
   }
 
-  //validate order source
+  // validate order source
   if (source) {
-    if (!["online", "pos"].includes(source)) {
+    if (!["online", "pos"].includes(source))
       throw createError("Invalid order source", 400);
-    }
 
     query.source = source;
   }
 
-  //search by order reference or customer details
+  // search by order reference or customer details
   if (search && search.trim()) {
     const searchRegex = new RegExp(
       search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
@@ -207,7 +206,7 @@ export const getAllOrdersService = async (branch, filters) => {
     ];
   }
 
-  //filter by date
+  // filter by date
   if (startDate || endDate) {
     query.createdAt = {};
 
@@ -226,42 +225,66 @@ export const getAllOrdersService = async (branch, filters) => {
       if (Number.isNaN(end.getTime()))
         throw createError("Invalid end date", 400);
 
-      //include the entire ending date
+      // include the entire ending date
       end.setTime(end.getTime() + 24 * 60 * 60 * 1000);
 
       query.createdAt.$lt = end;
     }
   }
 
-  //validate date range
+  // validate date range
   if (
     startDate &&
     endDate &&
     new Date(`${startDate}T00:00:00.000+05:30`) >
       new Date(`${endDate}T00:00:00.000+05:30`)
-  )
+  ) {
     throw createError("Invalid date range", 400);
+  }
 
-  //pagination
+  // pagination
   const currentPage = Math.max(1, Number(page) || 1);
   const perPage = Math.min(50, Math.max(1, Number(limit) || 20));
 
   const skip = (currentPage - 1) * perPage;
 
-  //retrieve orders and total count
+  // retrieve orders and total count
   const [orders, total] = await Promise.all([
     Order.find(query)
       .populate("pickupSlot", "date startTime endTime")
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(perPage),
+      .limit(perPage)
+      .lean(),
 
     Order.countDocuments(query),
   ]);
 
-  //return orders with pagination details
+  // retrieve related payments
+  const payments = await Payment.find({
+    branch,
+    order: { $in: orders.map((order) => order._id) },
+  })
+    .select("order paymentStatus")
+    .lean();
+
+  // create payment lookup
+  const paymentMap = new Map(
+    payments.map((payment) => [
+      payment.order.toString(),
+      payment.paymentStatus,
+    ]),
+  );
+
+  // add payment status to each order
+  const updatedOrders = orders.map((order) => ({
+    ...order,
+    paymentStatus: paymentMap.get(order._id.toString()) || "pending",
+  }));
+
+  // return orders with pagination details
   return {
-    orders,
+    orders: updatedOrders,
     total,
     page: currentPage,
     limit: perPage,
