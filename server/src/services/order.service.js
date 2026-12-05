@@ -9,6 +9,14 @@ import {
 import { createPaymentService } from "./payment.service.js";
 import { Branch } from "../models/branch.model.js";
 import { Payment } from "../models/payment.model.js";
+import {
+  reserveOrderInventoryService,
+  deductPosInventoryService,
+  releaseOrderInventoryService,
+  completeOrderInventoryService,
+} from "./inventory.service.js";
+
+import { validateOrderItems } from "../util/order.util.js";
 
 //create new order
 export const createOrderService = async (branchValue, data, source) => {
@@ -28,27 +36,56 @@ export const createOrderService = async (branchValue, data, source) => {
       if (!["online", "pos"].includes(source))
         throw createError("Invalid order source", 400);
 
+      //initialize branch details
+      let branchDetails;
+
       //find branch
       if (source === "online") {
         //find branch using slug
-        branch = await Branch.findOne({
+        branchDetails = await Branch.findOne({
           slug: branchValue,
           isActive: true,
-        }).select("_id");
+        })
+          .select("_id paymentMethods")
+          .session(session);
 
-        if (!branch) {
+        if (!branchDetails) {
           throw createError("Branch not found or inactive", 404);
         }
 
         //get branch ID
-        branch = branch._id;
+        branch = branchDetails._id;
       } else {
         //use branch ID from authenticated staff
         branch = branchValue;
       }
 
-      //extract date
-      const { customer, items, totalAmount, paymentMethod, pickupSlot } = data;
+      //extract order data
+      const {
+        customer,
+        items: submittedItems,
+        totalAmount: submittedTotal,
+        paymentMethod,
+        pickupSlot,
+      } = data;
+
+      //validate products and prices
+      const items = await validateOrderItems(submittedItems, branch, session);
+
+      //calculate actual order total
+      const totalAmount = Number(
+        items.reduce((total, item) => total + item.lineTotal, 0).toFixed(2),
+      );
+
+      //validate submitted total
+      if (
+        !Number.isFinite(Number(submittedTotal)) ||
+        Math.abs(Number(submittedTotal) - totalAmount) > 0.005
+      )
+        throw createError(
+          "Order total has changed. Please refresh and try again.",
+          400,
+        );
 
       // validate payment method
       if (
@@ -59,6 +96,23 @@ export const createOrderService = async (branchValue, data, source) => {
 
       if (source === "pos" && paymentMethod !== "cash")
         throw createError("POS only supports cash payments", 400);
+
+      //validate branch payment method availability
+      if (source === "online") {
+        if (
+          paymentMethod === "bank_transfer" &&
+          branchDetails.paymentMethods?.bankTransfer !== true
+        ) {
+          throw createError("Bank Transfer is unavailable at this branch", 400);
+        }
+
+        if (
+          paymentMethod === "pay_on_pickup" &&
+          branchDetails.paymentMethods?.payOnPickup !== true
+        ) {
+          throw createError("Pay on Pickup is unavailable at this branch", 400);
+        }
+      }
 
       //apply pay on pickup restrictions
       if (source === "online" && paymentMethod === "pay_on_pickup") {
@@ -100,6 +154,15 @@ export const createOrderService = async (branchValue, data, source) => {
         }
       }
 
+      //handle order inventory
+      if (source === "online") {
+        //reserve stock for future pickup
+        await reserveOrderInventoryService(items, branch, session);
+      } else {
+        //deduct stock for completed POS sale
+        await deductPosInventoryService(items, branch, session);
+      }
+
       //generate order reference
       const orderRef = generateRef(source === "online" ? "WB" : "POS");
 
@@ -128,6 +191,22 @@ export const createOrderService = async (branchValue, data, source) => {
 
       //save order
       await order.save({ session });
+
+      //mark new online orders as inventory reserved
+      if (source === "online") {
+        await Order.updateOne(
+          {
+            _id: order._id,
+            branch,
+          },
+          {
+            $set: {
+              inventoryReserved: true,
+            },
+          },
+          { session },
+        );
+      }
 
       //reserve pickup slot for online orders
       if (source === "online") {
@@ -354,42 +433,103 @@ export const updateOrderStatusService = async (_id, branch, orderStatus) => {
     ready: "completed",
   };
 
-  //validate order status
+  //validate requested status
   if (!Object.values(allowedTransitions).includes(orderStatus))
     throw createError("Invalid order status", 400);
 
-  //find order
-  const order = await Order.findOne({
-    _id,
-    branch,
-  });
+  //initialize transaction session
+  const session = await startSession();
 
-  if (!order) throw createError("Order not found", 404);
+  try {
+    let order;
 
-  //prevent POS order status updates
-  if (order.source === "pos")
-    throw createError("POS orders cannot be updated", 400);
+    await session.withTransaction(async () => {
+      //find order
+      order = await Order.findOne({
+        _id,
+        branch,
+      }).session(session);
 
-  //check payment for bank transfer orders
-  if (order.paymentMethod === "bank_transfer") {
-    const payment = await Payment.findOne({
-      order: order._id,
-      branch,
+      if (!order) throw createError("Order not found", 404);
+
+      //prevent POS order status updates
+      if (order.source === "pos")
+        throw createError("POS orders cannot be updated", 400);
+
+      //validate current-to-next status transition
+      if (allowedTransitions[order.orderStatus] !== orderStatus)
+        throw createError("Invalid order status transition", 400);
+
+      //verify confirmed bank transfer payment
+      if (order.paymentMethod === "bank_transfer") {
+        const payment = await Payment.findOne({
+          order: order._id,
+          branch,
+        }).session(session);
+
+        if (!payment || payment.paymentStatus !== "confirmed")
+          throw createError(
+            "Order status can only be updated after payment confirmation",
+            400,
+          );
+      }
+
+      //require payment before completing online orders
+      if (
+        orderStatus === "completed" &&
+        order.paymentMethod === "pay_on_pickup"
+      ) {
+        const payment = await Payment.findOne({
+          order: order._id,
+          branch,
+        }).session(session);
+
+        if (!payment || payment.paymentStatus !== "confirmed") {
+          throw createError(
+            "Please confirm the customer payment before completing the order",
+            400,
+          );
+        }
+      }
+
+      //complete inventory deduction
+      if (orderStatus === "completed") {
+        const hasReservation = await Order.exists({
+          _id: order._id,
+          branch,
+          inventoryReserved: true,
+        }).session(session);
+
+        if (hasReservation) {
+          //deduct physical and reserved stock
+          await completeOrderInventoryService(order.items, branch, session);
+
+          //remove reservation marker
+          await Order.updateOne(
+            {
+              _id: order._id,
+              branch,
+            },
+            {
+              $unset: {
+                inventoryReserved: "",
+              },
+            },
+            { session },
+          );
+        }
+      }
+
+      //update order status
+      order.orderStatus = orderStatus;
+
+      await order.save({ session });
     });
 
-    if (!payment || payment.paymentStatus !== "confirmed")
-      throw createError(
-        "Order status can only be updated after payment confirmation",
-        400,
-      );
+    return order;
+  } finally {
+    await session.endSession();
   }
-
-  //update order status
-  order.orderStatus = orderStatus;
-
-  await order.save();
-
-  return order;
 };
 
 //cancel order
@@ -404,6 +544,34 @@ export const cancelOrderService = async (_id, branch, session = null) => {
     //prevent cancelling completed or cancelled orders
     if (["completed", "cancelled"].includes(order.orderStatus))
       throw createError("This order cannot be cancelled", 400);
+
+    //check whether this order has reserved inventory
+    const hasReservation = await Order.exists({
+      _id: order._id,
+      branch,
+      inventoryReserved: true,
+    }).session(activeSession);
+
+    //release inventory only for reserved online orders
+    if (order.source === "online" && hasReservation) {
+      await releaseOrderInventoryService(order.items, branch, activeSession);
+
+      //remove reservation marker
+      await Order.updateOne(
+        {
+          _id: order._id,
+          branch,
+        },
+        {
+          $unset: {
+            inventoryReserved: "",
+          },
+        },
+        {
+          session: activeSession,
+        },
+      );
+    }
 
     //update order status
     order.orderStatus = "cancelled";
