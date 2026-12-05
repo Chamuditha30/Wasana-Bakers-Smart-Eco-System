@@ -1,9 +1,21 @@
-import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+} from "@headlessui/react";
+
 import React, { useState } from "react";
 import CustomInput from "../../../ui/CustomInput";
 import CustomButton from "../../../ui/CustomButton";
-import { validateInventoryForm } from "../../../util/inventoryUtils";
-import { adjustInventoryStock } from "../../../services/inventoryService";
+
+import {
+  validateInventoryForm,
+  formatInventoryAmount,
+} from "../../../util/inventoryUtils";
+
+import {
+  adjustInventoryStock,
+} from "../../../services/inventoryService";
 
 export default function AdjustInventoryModal({
   isOpen,
@@ -20,9 +32,21 @@ export default function AdjustInventoryModal({
   //initialize loading
   const [loading, setLoading] = useState(false);
 
-  //initialize unit
+  //initialize stock unit
   const unit =
-    inventory?.product?.pricingType === "by_weight" ? "grams" : "pieces";
+    inventory?.stockUnit === "grams"
+      ? "grams"
+      : "pieces";
+
+  //get reserved stock
+  const reservedStock = Number(
+    inventory?.reserved ?? 0,
+  );
+
+  //get physical stock
+  const physicalStock = Number(
+    inventory?.available ?? 0,
+  );
 
   //reset form
   const resetForm = () => {
@@ -32,6 +56,8 @@ export default function AdjustInventoryModal({
 
   //handle modal close
   const handleClose = () => {
+    if (loading) return;
+
     resetForm();
     onClose();
   };
@@ -50,43 +76,102 @@ export default function AdjustInventoryModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (loading || !inventory?.product?._id) return;
+
     //validate form
-    const validationErrors = validateInventoryForm(amount, true);
+    const validationErrors =
+      validateInventoryForm(amount, true);
+
+    //protect reserved inventory
+    if (
+      !validationErrors.amount &&
+      Number(amount) < reservedStock
+    ) {
+      validationErrors.amount =
+        `Total stock cannot be less than reserved stock (${reservedStock} ${unit}).`;
+    }
 
     setErrors(validationErrors);
 
     //stop if validation fails
-    if (Object.keys(validationErrors).length > 0) return;
+    if (Object.keys(validationErrors).length > 0)
+      return;
 
     try {
       setLoading(true);
 
-      //call api
-      await adjustInventoryStock(inventory.product._id, Number(amount));
+      //adjust total physical stock
+      await adjustInventoryStock(
+        inventory.product._id,
+        Number(amount),
+      );
 
-      //refetch products
+      //refresh inventory
       await onCreate();
 
       //reset and close modal
       resetForm();
       onClose();
     } catch (error) {
-      console.error("Failed to add inventory:", error);
+      setErrors({
+        amount:
+          error.response?.data?.message ||
+          "Unable to adjust inventory stock.",
+      });
     } finally {
       setLoading(false);
     }
   };
+
   return (
-    <Dialog open={isOpen} onClose={handleClose} className="relative z-50">
+    <Dialog
+      open={isOpen}
+      onClose={handleClose}
+      className="relative z-50"
+    >
       {/* background overlay */}
-      <div className="fixed inset-0 bg-black/40" aria-hidden="true" />
+      <div
+        className="fixed inset-0 bg-black/40"
+        aria-hidden="true"
+      />
 
       {/* modal container */}
       <div className="fixed inset-0 flex items-center justify-center overflow-y-auto p-4">
         <DialogPanel className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-4 shadow-xl">
-          <DialogTitle className="mb-6 text-xl font-semibold">
+          <DialogTitle className="mb-4 text-xl font-semibold">
             Adjust Inventory Stock
           </DialogTitle>
+
+          {/* current stock information */}
+          <div className="mb-4 space-y-2 rounded-lg bg-gray-50 p-3 text-sm">
+            <div className="flex justify-between">
+              <span>Current Total Stock</span>
+
+              <span className="font-semibold">
+                {formatInventoryAmount(
+                  physicalStock,
+                  inventory?.stockUnit,
+                )}
+              </span>
+            </div>
+
+            <div className="flex justify-between">
+              <span>Reserved Stock</span>
+
+              <span className="font-semibold">
+                {formatInventoryAmount(
+                  reservedStock,
+                  inventory?.stockUnit,
+                )}
+              </span>
+            </div>
+          </div>
+
+          {/* adjustment explanation */}
+          <p className="text-tertiary mb-4 text-sm">
+            Enter the new total physical stock.
+            Reserved stock cannot be removed.
+          </p>
 
           <form
             onSubmit={handleSubmit}
@@ -94,11 +179,15 @@ export default function AdjustInventoryModal({
             className="flex flex-col gap-2"
           >
             <CustomInput
-              label={`Add Inventory Stock (${unit})`}
+              label={`New Total Stock (${unit})`}
+              type="number"
               name="amount"
+              min={reservedStock}
+              step={1}
               value={amount}
               onChange={handleInputChange}
-              placeholder={`Enter amount in ${unit}`}
+              placeholder={`Enter total in ${unit}`}
+              disabled={loading}
               required
               error={errors.amount}
             />
@@ -111,7 +200,9 @@ export default function AdjustInventoryModal({
               >
                 {loading ? "Adjusting..." : "Adjust"}
               </CustomButton>
+
               <CustomButton
+                type="button"
                 variant="outlined"
                 disabled={loading}
                 onClick={handleClose}

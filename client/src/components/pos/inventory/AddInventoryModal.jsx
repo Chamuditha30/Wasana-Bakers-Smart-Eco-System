@@ -21,8 +21,7 @@ export default function AddInventoryModal({
   const [loading, setLoading] = useState(false);
 
   //initialize unit
-  const unit =
-    inventory?.product?.pricingType === "by_weight" ? "grams" : "pieces";
+  const unit = inventory?.stockUnit === "grams" ? "grams" : "pieces";
 
   //reset form
   const resetForm = () => {
@@ -32,6 +31,8 @@ export default function AddInventoryModal({
 
   //handle modal close
   const handleClose = () => {
+    if (loading) return;
+
     resetForm();
     onClose();
   };
@@ -49,6 +50,8 @@ export default function AddInventoryModal({
   //handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (loading || !inventory?.product?._id) return;
 
     //validate form
     const validationErrors = validateInventoryForm(amount);
@@ -71,7 +74,10 @@ export default function AddInventoryModal({
       resetForm();
       onClose();
     } catch (error) {
-      console.error("Failed to add inventory:", error);
+      setErrors({
+        amount:
+          error.response?.data?.message || "Unable to add inventory stock.",
+      });
     } finally {
       setLoading(false);
     }
@@ -96,10 +102,14 @@ export default function AddInventoryModal({
           >
             <CustomInput
               label={`Add Inventory Stock (${unit})`}
+              type="number"
               name="amount"
+              min={1}
+              step={1}
               value={amount}
               onChange={handleInputChange}
               placeholder={`Enter amount in ${unit}`}
+              disabled={loading}
               required
               error={errors.amount}
             />
