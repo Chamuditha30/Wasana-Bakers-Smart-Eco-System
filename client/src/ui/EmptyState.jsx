@@ -16,9 +16,11 @@ export default function EmptyState({
 
       <p className="text-muted">{message}</p>
 
-      <div className="mt-4">
-        <CustomButton onClick={onAction}>{actionLabel}</CustomButton>
-      </div>
+      {actionLabel && (
+        <div className="mt-4">
+          <CustomButton onClick={onAction}>{actionLabel}</CustomButton>
+        </div>
+      )}
     </div>
   );
 }

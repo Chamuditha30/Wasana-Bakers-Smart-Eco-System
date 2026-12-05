@@ -129,18 +129,26 @@ export const getInventoryByProductService = async (product, branch) => {
 //add inventory stock
 export const addInventoryStockService = async (product, branch, amount) => {
   //validate stock amount
-  if (amount <= 0) throw createError("Invalid stock amount", 400);
+  amount = Number(amount);
 
-  //find inventory
-  const inventory = await Inventory.findOne({ product, branch });
+  if (!Number.isSafeInteger(amount) || amount <= 0)
+    throw createError("Invalid stock amount", 400);
+
+  //increase available stock atomically
+  const inventory = await Inventory.findOneAndUpdate(
+    { product, branch },
+    {
+      $inc: {
+        available: amount,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  );
 
   if (!inventory) throw createError("Inventory not found", 404);
-
-  //increase available stock
-  inventory.available += amount;
-
-  //save inventory
-  await inventory.save();
 
   return inventory;
 };
@@ -152,18 +160,44 @@ export const adjustInventoryStockService = async (
   newAvailable,
 ) => {
   //validate stock amount
-  if (newAvailable < 0) throw createError("Invalid stock amount", 400);
+  newAvailable = Number(newAvailable);
 
-  //find inventory
-  const inventory = await Inventory.findOne({ product, branch });
+  if (!Number.isSafeInteger(newAvailable) || newAvailable < 0)
+    throw createError("Invalid stock amount", 400);
 
-  if (!inventory) throw createError("Inventory not found", 404);
+  //update stock without affecting reserved inventory
+  const inventory = await Inventory.findOneAndUpdate(
+    {
+      product,
+      branch,
+      reserved: {
+        $lte: newAvailable,
+      },
+    },
+    {
+      $set: {
+        available: newAvailable,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  );
 
-  //update available stock
-  inventory.available = newAvailable;
+  if (!inventory) {
+    const exists = await Inventory.exists({
+      product,
+      branch,
+    });
 
-  //save inventory
-  await inventory.save();
+    if (!exists) throw createError("Inventory not found", 404);
+
+    throw createError(
+      "Available stock cannot be less than reserved stock",
+      400,
+    );
+  }
 
   return inventory;
 };
@@ -212,4 +246,208 @@ export const deleteInventoryService = async (product, branch, session) => {
   await Inventory.deleteOne({ _id: inventory._id }, { session });
 
   return inventory;
+};
+
+//calculate combined stock required for order items
+const calculateOrderStock = (items) => {
+  if (!Array.isArray(items) || items.length === 0)
+    throw createError("Order items are required", 400);
+
+  const stockMap = new Map();
+
+  for (const item of items) {
+    const product = String(item.product || "");
+    const quantity = Number(item.quantity);
+
+    if (!product) throw createError("Product is required", 400);
+
+    if (!Number.isSafeInteger(quantity) || quantity <= 0)
+      throw createError("Invalid product quantity", 400);
+
+    let amount;
+    let stockUnit;
+
+    if (item.pricingType === "by_weight") {
+      const weight = Number(item.weight);
+      const grams = weight * 1000;
+
+      if (
+        !Number.isFinite(grams) ||
+        grams <= 0 ||
+        Math.abs(grams - Math.round(grams)) > 0.000001
+      )
+        throw createError("Invalid product weight", 400);
+
+      amount = Math.round(grams) * quantity;
+      stockUnit = "grams";
+    } else if (item.pricingType === "fixed") {
+      amount = quantity;
+      stockUnit = "pieces";
+    } else {
+      throw createError("Invalid pricing type", 400);
+    }
+
+    const existing = stockMap.get(product);
+
+    if (existing && existing.stockUnit !== stockUnit)
+      throw createError("Inconsistent product pricing type", 400);
+
+    const totalAmount = (existing?.amount || 0) + amount;
+
+    if (!Number.isSafeInteger(totalAmount))
+      throw createError("Invalid stock quantity", 400);
+
+    stockMap.set(product, {
+      product,
+      productName: item.productName,
+      amount: totalAmount,
+      stockUnit,
+    });
+  }
+
+  return Array.from(stockMap.values());
+};
+
+//reserve inventory for online orders
+export const reserveOrderInventoryService = async (items, branch, session) => {
+  const stockItems = calculateOrderStock(items);
+
+  for (const item of stockItems) {
+    //reserve only when sufficient sellable stock exists
+    const inventory = await Inventory.findOneAndUpdate(
+      {
+        product: item.product,
+        branch,
+        stockUnit: item.stockUnit,
+        $expr: {
+          $gte: [
+            {
+              $subtract: ["$available", "$reserved"],
+            },
+            item.amount,
+          ],
+        },
+      },
+      {
+        $inc: {
+          reserved: item.amount,
+        },
+      },
+      {
+        new: true,
+        session,
+      },
+    );
+
+    if (!inventory)
+      throw createError(`Insufficient stock for ${item.productName}`, 400);
+  }
+};
+
+//deduct inventory for completed POS sales
+export const deductPosInventoryService = async (items, branch, session) => {
+  const stockItems = calculateOrderStock(items);
+
+  for (const item of stockItems) {
+    //prevent selling inventory reserved for online orders
+    const inventory = await Inventory.findOneAndUpdate(
+      {
+        product: item.product,
+        branch,
+        stockUnit: item.stockUnit,
+        $expr: {
+          $gte: [
+            {
+              $subtract: ["$available", "$reserved"],
+            },
+            item.amount,
+          ],
+        },
+      },
+      {
+        $inc: {
+          available: -item.amount,
+        },
+      },
+      {
+        new: true,
+        session,
+      },
+    );
+
+    if (!inventory)
+      throw createError(`Insufficient stock for ${item.productName}`, 400);
+  }
+};
+
+//release reserved inventory for cancelled orders
+export const releaseOrderInventoryService = async (items, branch, session) => {
+  const stockItems = calculateOrderStock(items);
+
+  for (const item of stockItems) {
+    const inventory = await Inventory.findOneAndUpdate(
+      {
+        product: item.product,
+        branch,
+        stockUnit: item.stockUnit,
+        reserved: {
+          $gte: item.amount,
+        },
+      },
+      {
+        $inc: {
+          reserved: -item.amount,
+        },
+      },
+      {
+        new: true,
+        session,
+      },
+    );
+
+    if (!inventory)
+      throw createError(
+        `Unable to release reserved stock for ${item.productName}`,
+        400,
+      );
+  }
+};
+
+//deduct reserved inventory for completed online orders
+export const completeOrderInventoryService = async (items, branch, session) => {
+  const stockItems = calculateOrderStock(items);
+
+  for (const item of stockItems) {
+    const inventory = await Inventory.findOneAndUpdate(
+      {
+        product: item.product,
+        branch,
+        stockUnit: item.stockUnit,
+
+        available: {
+          $gte: item.amount,
+        },
+
+        reserved: {
+          $gte: item.amount,
+        },
+      },
+      {
+        $inc: {
+          available: -item.amount,
+          reserved: -item.amount,
+        },
+      },
+      {
+        new: true,
+        session,
+      },
+    );
+
+    if (!inventory)
+      throw createError(
+        `Unable to complete inventory deduction for ${item.productName}`,
+        400,
+      );
+  }
 };

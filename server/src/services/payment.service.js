@@ -39,7 +39,7 @@ export const getAllPaymentsService = async (branch, filters) => {
     if (!allowedStatuses.includes(status))
       throw createError("Invalid payment status", 400);
 
-    query.status = status;
+    query.paymentStatus = status;
   }
 
   //search by order reference or customer details
@@ -181,12 +181,23 @@ export const confirmPaymentService = async (_id, branch, staffId) => {
 
       if (!order) throw createError("Order not found", 404);
 
-      //only bank transfer payments can be confirmed
-      if (order.source !== "online" || order.paymentMethod !== "bank_transfer")
-        throw createError("Only bank transfer payments can be confirmed", 400);
+      //prevent payment confirmation for cancelled orders
+      if (order.orderStatus === "cancelled")
+        throw createError("Cannot confirm payment for a cancelled order", 400);
 
-      //order must still be pending
-      if (order.orderStatus !== "pending")
+      //only online payments can be confirmed
+      if (order.source !== "online")
+        throw createError("Only online payments can be confirmed", 400);
+
+      //validate payment method
+      if (!["bank_transfer", "pay_on_pickup"].includes(order.paymentMethod))
+        throw createError("Invalid payment method", 400);
+
+      //validate order status for bank transfer
+      if (
+        order.paymentMethod === "bank_transfer" &&
+        order.orderStatus !== "pending"
+      )
         throw createError("This order cannot be confirmed", 400);
 
       //update payment
@@ -196,10 +207,12 @@ export const confirmPaymentService = async (_id, branch, staffId) => {
 
       await payment.save({ session });
 
-      //update order
-      order.orderStatus = "confirmed";
+      //update order only for bank transfer
+      if (order.paymentMethod === "bank_transfer") {
+        order.orderStatus = "confirmed";
 
-      await order.save({ session });
+        await order.save({ session });
+      }
     });
 
     return payment;

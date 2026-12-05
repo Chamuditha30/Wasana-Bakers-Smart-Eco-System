@@ -1,17 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
-
 import OrderSuccessHeaderSection from "../../components/web/order/OrderSuccessHeaderSection";
 import OrderDetailsSection from "../../components/web/order/OrderDetailsSection";
 import BankPaymentSection from "../../components/web/order/BankPaymentSection";
 import ConfirmationActionsSection from "../../components/web/order/ConfirmationActionsSection";
 import BranchDetailsSection from "../../components/web/order/BranchDetailsSection";
 import OrderItemsSection from "../../components/web/order/OrderItemsSection";
-
-import {
-  getBranchById,
-  getBranchBySlug,
-} from "../../services/branchService";
+import useBranch from "../../hooks/useBranch";
 
 export default function OrderConfirmationPage() {
   const location = useLocation();
@@ -23,67 +18,40 @@ export default function OrderConfirmationPage() {
   const branchPath = `/home/${branchSlug}`;
 
   //retrieve order confirmation data
-  const { order, pickupDate, selectedPickupSlot } =
-    location.state || {};
+  const {
+    order: receivedOrder,
+    branch: receivedBranch,
+    pickupDate,
+    selectedPickupSlot,
+  } = location.state || {};
 
-  //initialize branch states
-  const [branch, setBranch] = useState(null);
-  const [branchLoading, setBranchLoading] = useState(true);
-  const [branchError, setBranchError] = useState("");
+  //retrieve order details
+  const order = receivedOrder?.order ?? receivedOrder;
 
-  //get branch id from created order
-  const branchId =
-    typeof order?.branch === "string"
-      ? order.branch
-      : order?.branch?._id;
+  //retrieve branch from order response
+  const responseBranch = receivedBranch ?? receivedOrder?.branch;
 
-  //retrieve branch information
-  useEffect(() => {
-    if (!order || !branchSlug) {
-      setBranchLoading(false);
-      return;
-    }
+  //check returned branch details
+  const hasResponseBranch = Boolean(
+    responseBranch?.name && responseBranch?.address && responseBranch?.phone,
+  );
 
-    let ignore = false;
+  //retrieve public branch details if required
+  const {
+    branch: publicBranch,
+    loading: branchLoading,
+    error: branchError,
+  } = useBranch(hasResponseBranch ? undefined : branchSlug);
 
-    const fetchBranch = async () => {
-      setBranchLoading(true);
-      setBranchError("");
-      setBranch(null);
+  //select available branch information
+  const branch = hasResponseBranch ? responseBranch : publicBranch;
 
-      try {
-        //prefer actual order branch id
-        const data = branchId
-          ? await getBranchById(branchId)
-          : await getBranchBySlug(branchSlug);
-
-        if (!ignore) {
-          setBranch(data);
-        }
-      } catch (error) {
-        if (!ignore) {
-          setBranchError(
-            error.response?.data?.message ||
-              "Unable to retrieve branch details",
-          );
-        }
-      } finally {
-        if (!ignore) {
-          setBranchLoading(false);
-        }
-      }
-    };
-
-    fetchBranch();
-
-    //ignore outdated responses
-    return () => {
-      ignore = true;
-    };
-  }, [order, branchId, branchSlug]);
-
-  //handle missing order details
-  if (!order) {
+  //handle missing or invalid order details
+  if (
+    !order?.orderRef ||
+    typeof order.totalAmount !== "number" ||
+    !Number.isFinite(order.totalAmount)
+  ) {
     return (
       <main className="bg-surface min-h-screen px-4 py-10">
         <div className="mx-auto max-w-xl space-y-4 text-center">
@@ -107,10 +75,7 @@ export default function OrderConfirmationPage() {
 
   //prepare bank details for display and PDF
   const bankDetails =
-    bank?.bankName &&
-    bank?.accountName &&
-    bank?.accountNumber &&
-    bank?.branch
+    bank?.bankName && bank?.accountName && bank?.accountNumber && bank?.branch
       ? {
           bankName: bank.bankName,
           accountName: bank.accountName,
@@ -146,6 +111,17 @@ export default function OrderConfirmationPage() {
     createdAt: order.createdAt,
   };
 
+  //verify branch details
+  const hasBranchDetails = Boolean(
+    branch?.name && branch?.address && branch?.phone,
+  );
+
+  //verify PDF requirements
+  const pdfDisabled =
+    (!hasResponseBranch && branchLoading) ||
+    !hasBranchDetails ||
+    (orderDetails.paymentMethod === "bank_transfer" && !bankDetails);
+
   return (
     <main className="bg-surface min-h-screen px-4 py-10 md:px-8">
       <div className="mx-auto max-w-xl space-y-6">
@@ -156,40 +132,37 @@ export default function OrderConfirmationPage() {
         <OrderDetailsSection order={orderDetails} />
 
         {/* branch loading */}
-        {branchLoading && (
+        {!hasResponseBranch && branchLoading && (
           <p className="text-center text-sm text-gray-500">
             Loading branch details...
           </p>
         )}
 
-        {/* branch error */}
-        {branchError && (
+        {/* branch details unavailable */}
+        {!branchLoading && !hasBranchDetails && (
           <p
             role="alert"
             className="rounded-lg bg-red-50 p-3 text-sm text-red-600"
           >
-            {branchError}
+            {branchError || "Branch details are unavailable."}
           </p>
         )}
 
         {/* pickup branch details */}
-        {branch && (
-          <BranchDetailsSection branch={branch} />
-        )}
+        {hasBranchDetails && <BranchDetailsSection branch={branch} />}
 
         {/* order items */}
         <OrderItemsSection items={orderDetails.items} />
 
         {/* bank payment instructions */}
-        {orderDetails.paymentMethod === "bank_transfer" &&
-          !branchLoading && (
-            <BankPaymentSection order={orderDetails} />
-          )}
+        {orderDetails.paymentMethod === "bank_transfer" && (
+          <BankPaymentSection order={orderDetails} />
+        )}
 
         {/* confirmation actions */}
         <ConfirmationActionsSection
           order={orderDetails}
-          pdfDisabled={branchLoading || !branch}
+          pdfDisabled={pdfDisabled}
         />
       </div>
     </main>

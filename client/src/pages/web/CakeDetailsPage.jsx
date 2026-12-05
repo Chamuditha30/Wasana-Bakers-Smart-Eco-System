@@ -9,6 +9,15 @@ import Carousel from "../../ui/Carousel";
 import { cakeWeights } from "../../constants/cakeConstants";
 import { getPayOnPickupError } from "../../util/orderUtils";
 import { getPublicProductById } from "../../services/productService";
+import {
+  getPublicProductStatus,
+  getSellableStock,
+  getRequiredStock,
+  canOrderProduct,
+  getCartRequiredStock,
+} from "../../util/productUtils";
+
+import { formatInventoryAmount } from "../../util/inventoryUtils";
 
 export default function CakeDetailsPage() {
   //initialize navigation
@@ -74,8 +83,14 @@ export default function CakeDetailsPage() {
     };
   }, [branchSlug, cakeId]);
 
+  //get actual product stock status
+  const productStatus = getPublicProductStatus(cake);
+
   //check product availability
-  const isAvailable = cake?.isAvailable === true;
+  const isAvailable = ["Available", "Limited"].includes(productStatus);
+
+  //get remaining sellable stock
+  const sellableStock = getSellableStock(cake);
 
   //initialize selected size
   const [selectedSize, setSelectedSize] = useState("500g");
@@ -102,6 +117,51 @@ export default function CakeDetailsPage() {
   //initialize quantity
   const [quantity, setQuantity] = useState(1);
 
+  //initialize stock validation error
+  const [stockError, setStockError] = useState("");
+
+  //get existing cart items
+  const existingCartItems = JSON.parse(localStorage.getItem("cart") || "[]");
+
+  //calculate product stock already in cart
+  const existingRequiredStock = cake?._id
+    ? getCartRequiredStock(existingCartItems, cake._id)
+    : 0;
+
+  //calculate newly requested stock
+  const requestedStock = getRequiredStock(
+    cake?.pricingType,
+    quantity,
+    selectedCakeSize?.weight,
+  );
+
+  //calculate stock remaining after cart
+  const remainingStock = Math.max(0, sellableStock - existingRequiredStock);
+
+  //calculate stock required for one cake
+  const stockPerCake = getRequiredStock(
+    cake?.pricingType,
+    1,
+    selectedCakeSize?.weight,
+  );
+
+  //calculate maximum selectable quantity
+  const maxQuantity =
+    isAvailable && Number.isFinite(stockPerCake) && stockPerCake > 0
+      ? Math.floor(remainingStock / stockPerCake)
+      : 0;
+
+  //adjust quantity when selected size changes
+  useEffect(() => {
+    setQuantity((previous) => Math.min(previous, Math.max(1, maxQuantity)));
+  }, [maxQuantity]);
+
+  //check selected weight and quantity
+  const canPurchase =
+    isAvailable &&
+    canOrderProduct(cake, quantity, selectedCakeSize?.weight) &&
+    requestedStock <= remainingStock;
+
   //calculate total price
   const totalPrice = selectedPrice * quantity;
 
@@ -119,10 +179,28 @@ export default function CakeDetailsPage() {
 
   //handle add to cart
   const handleAddToCart = () => {
-    //prevent unavailable products from being added
-    if (!isAvailable || !cake?._id) return;
+    setStockError("");
 
-    //initialize cart item
+    //prevent unavailable products
+    if (!canPurchase || !cake?._id) {
+      setStockError("Insufficient stock for your selected quantity or weight.");
+
+      return;
+    }
+
+    //retrieve latest local cart
+    const existingCart = JSON.parse(localStorage.getItem("cart") || "[]");
+
+    //check combined cart stock again
+    const existingStock = getCartRequiredStock(existingCart, cake._id);
+
+    if (existingStock + requestedStock > sellableStock) {
+      setStockError("Not enough stock, including items already in your cart.");
+
+      return;
+    }
+
+    //prepare cart item
     const cartItem = {
       cakeId: cake._id,
       name: cake.name,
@@ -130,18 +208,19 @@ export default function CakeDetailsPage() {
       pricingType: cake.pricingType,
 
       size: isByWeight ? selectedSize : cake.weight || "",
+
       weight: isByWeight ? selectedCakeSize?.weight : undefined,
 
       basePrice: isByWeight ? cake.pricePerKg : cake.price,
+
       unitPrice: selectedPrice,
 
       quantity,
+
       message: cakeMessage.trim(),
+
       totalPrice,
     };
-
-    //retrieve existing cart
-    const existingCart = JSON.parse(localStorage.getItem("cart") || "[]");
 
     //update cart
     const updatedCart = [...existingCart, cartItem];
@@ -205,16 +284,28 @@ export default function CakeDetailsPage() {
           <CakeInformationSection cake={cake} selectedPrice={selectedPrice} />
 
           {/* product availability */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className={`rounded-full border px-3 py-1 text-sm font-medium ${
-                isAvailable
+                productStatus === "Available"
                   ? "border-green-600 bg-green-100 text-green-700"
-                  : "border-red-600 bg-red-100 text-red-700"
+                  : productStatus === "Limited"
+                    ? "border-yellow-600 bg-yellow-100 text-yellow-700"
+                    : "border-red-600 bg-red-100 text-red-700"
               }`}
             >
-              {isAvailable ? "Available" : "Currently Unavailable"}
+              {productStatus}
             </span>
+
+            {isAvailable && (
+              <span className="text-tertiary text-sm">
+                {formatInventoryAmount(
+                  remainingStock,
+                  cake.inventory?.stockUnit,
+                )}{" "}
+                remaining
+              </span>
+            )}
           </div>
 
           {/* size selection for by-weight cakes */}
@@ -223,11 +314,18 @@ export default function CakeDetailsPage() {
               cakeSizes={cakeSizes}
               selectedSize={selectedSize}
               setSelectedSize={setSelectedSize}
+              remainingStock={remainingStock}
+              isAvailable={isAvailable}
             />
           )}
 
           {/* Quantity */}
-          <CakeQuantitySection quantity={quantity} setQuantity={setQuantity} />
+          <CakeQuantitySection
+            quantity={quantity}
+            setQuantity={setQuantity}
+            maxQuantity={maxQuantity}
+            disabled={!isAvailable || maxQuantity === 0}
+          />
 
           {/* payment restriction notice */}
           {isAvailable && payOnPickupError && (
@@ -249,10 +347,36 @@ export default function CakeDetailsPage() {
             setCakeMessage={setCakeMessage}
           />
 
+          {/* stock restriction notice */}
+          {isAvailable && !canPurchase && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3">
+              <p className="text-sm font-semibold text-red-700">
+                Insufficient Stock
+              </p>
+
+              <p className="mt-1 text-xs text-red-600">
+                Please reduce your quantity or selected weight. Items already in
+                your cart are included in the stock calculation.
+              </p>
+            </div>
+          )}
+
+          {/* stock validation error */}
+          {stockError && (
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 p-3 text-sm text-red-600"
+            >
+              {stockError}
+            </p>
+          )}
+
           {/* Total Price and Action Buttons */}
           <CakePurchaseSection
             totalPrice={totalPrice}
             isAvailable={isAvailable}
+            canPurchase={canPurchase}
+            productStatus={productStatus}
             onBackToCakes={() => navigate(`${branchPath}/cakes`)}
             onAddToCart={handleAddToCart}
           />

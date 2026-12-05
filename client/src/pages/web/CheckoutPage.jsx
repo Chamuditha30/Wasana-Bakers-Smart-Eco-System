@@ -13,13 +13,16 @@ import {
   validateOnlineOrder,
   prepareOnlineOrderData,
   getPayOnPickupError,
+  isPastPickupDate,
+  isPickupSlotBookable,
 } from "../../util/orderUtils";
-
 import { useParams, useNavigate } from "react-router-dom";
 import { getPublicPickupSlotsByDate } from "../../services/pickupSlotService";
 import { createOnlineOrder } from "../../services/orderService";
 import CheckoutItemsSection from "../../components/web/checkout/CheckoutItemsSection";
 import useBranch from "../../hooks/useBranch";
+import { getPublicProductById } from "../../services/productService";
+import { validateCartStock } from "../../util/productUtils";
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -128,6 +131,14 @@ export default function CheckoutPage() {
       return;
     }
 
+    //prevent retrieving past pickup dates
+    if (isPastPickupDate(pickupDate)) {
+      setPickupLoading(false);
+      setPickupFetchError("Please select today or a future pickup date.");
+
+      return;
+    }
+
     let ignore = false;
 
     //fetch pickup slots
@@ -138,7 +149,12 @@ export default function CheckoutPage() {
         const slots = await getPublicPickupSlotsByDate(branchSlug, pickupDate);
 
         if (!ignore) {
-          setPickupSlots(slots);
+          //remove expired and unavailable pickup slots
+          const availableSlots = slots.filter((slot) =>
+            isPickupSlotBookable(pickupDate, slot),
+          );
+
+          setPickupSlots(availableSlots);
         }
       } catch (error) {
         if (!ignore) {
@@ -267,15 +283,29 @@ export default function CheckoutPage() {
       return;
     }
 
+    //retrieve selected pickup slot
+    const selectedSlot = pickupSlots.find((slot) => slot._id === pickupSlot);
+
+    //verify pickup date
+    if (!pickupDate || isPastPickupDate(pickupDate)) {
+      setErrors({
+        pickupSlot: "Please select a valid pickup date.",
+      });
+
+      return;
+    }
+
     //verify selected pickup slot
     if (
       pickupLoading ||
       pickupFetchError ||
-      !pickupSlots.some((slot) => slot._id === pickupSlot)
+      !selectedSlot ||
+      !isPickupSlotBookable(pickupDate, selectedSlot)
     ) {
       setErrors({
-        pickupSlot: "Please select an available pickup slot",
+        pickupSlot: "This pickup slot is unavailable. Please select another.",
       });
+
       return;
     }
 
@@ -291,8 +321,35 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
+      //retrieve unique product ids
+      const productIds = [...new Set(cartItems.map((item) => item.cakeId))];
+
+      //retrieve latest product information
+      const latestProducts = await Promise.all(
+        productIds.map((productId) =>
+          getPublicProductById(branchSlug, productId),
+        ),
+      );
+
+      //validate combined cart stock
+      const stockError = validateCartStock(
+        cartItems,
+        latestProducts.filter(Boolean),
+      );
+
+      if (stockError) {
+        setErrors({
+          cart: stockError,
+        });
+
+        return;
+      }
+
       //create online order
-      const order = await createOnlineOrder(branchSlug, orderData);
+      const result = await createOnlineOrder(branchSlug, orderData);
+
+      //retrieve order and branch details
+      const { order, branch: orderBranch } = result;
 
       //get selected pickup slot details
       const selectedPickupSlot = pickupSlots.find(
@@ -306,6 +363,7 @@ export default function CheckoutPage() {
       navigate(`/home/${branchSlug}/order-confirmation`, {
         state: {
           order,
+          branch: orderBranch,
           pickupDate,
           selectedPickupSlot,
         },

@@ -5,7 +5,7 @@ import {
   generatePickupSlotsController,
   getAdminPickupSlotsByDateController,
   getAllPickupSlotsController,
-  getPublicPickupSlotsByDateController,
+  getPublicPickupSlotsController,
 } from "../controllers/pickupSlot.controller.js";
 import {
   requireActive,
@@ -43,11 +43,8 @@ router.get(
   getAdminPickupSlotsByDateController,
 );
 
-//get pickup slots by date for customer
-router.get(
-  "/public/:slug/date/:date",
-  getPublicPickupSlotsByDateController,
-);
+//get pickup slots with filters for customer
+router.get("/public/:slug", getPublicPickupSlotsController);
 
 //deactivate pickup slot
 router.put(

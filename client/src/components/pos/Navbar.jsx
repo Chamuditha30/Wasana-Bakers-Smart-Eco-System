@@ -63,26 +63,26 @@ const navigations = [
     link: "/pickup-slots",
     icon: Timer,
   },
-  {
-    name: "Customers",
-    link: "/customers",
-    icon: UsersRound,
-  },
+  // {
+  //   name: "Customers",
+  //   link: "/customers",
+  //   icon: UsersRound,
+  // },
   {
     name: "Expenses",
     link: "/expenses",
     icon: BanknoteArrowDown,
   },
-  {
-    name: "Reports",
-    link: "/reports",
-    icon: ChartNoAxesCombined,
-  },
-  {
-    name: "Notifications",
-    link: "/notifications",
-    icon: BellRing,
-  },
+  // {
+  //   name: "Reports",
+  //   link: "/reports",
+  //   icon: ChartNoAxesCombined,
+  // },
+  // {
+  //   name: "Notifications",
+  //   link: "/notifications",
+  //   icon: BellRing,
+  // },
   {
     name: "Settings",
     link: "/settings",
@@ -126,7 +126,7 @@ export default function Navbar() {
         </div>
 
         {/* navigations container */}
-        <div className="flex flex-col">
+        <div className="flex h-full flex-col">
           {navigations.map((nav) => {
             const Icon = nav.icon;
 
@@ -140,7 +140,7 @@ export default function Navbar() {
                     isActive
                       ? "bg-primary font-semibold text-white"
                       : "hover:bg-tertiary text-white/75 hover:text-white"
-                  }`
+                  } ${nav.name === "Settings" && user.role === "staff" ? "hidden" : ""}`
                 }
               >
                 <Icon size={20} />
