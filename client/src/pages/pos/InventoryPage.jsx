@@ -10,6 +10,8 @@ import {
   resetFilters,
   updateFilters,
   validateInventoryStatus,
+  getSellableInventory,
+  formatInventoryAmount,
 } from "../../util/inventoryUtils";
 import { categories } from "../../constants/productConstants";
 import { getAllInventories } from "../../services/inventoryService";
@@ -141,13 +143,14 @@ export default function InventoryPage() {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {data.map((inventory) => {
+              //calculate sellable inventory
+              const sellableStock = getSellableInventory(inventory);
+
+              //calculate actual stock status
               const status = validateInventoryStatus(
-                inventory.available,
+                sellableStock,
                 inventory.lowStockThreshold,
               );
-
-              const unit =
-                inventory.product.pricingType === "by_weight" ? " g" : " pcs";
 
               return (
                 <tr
@@ -158,26 +161,23 @@ export default function InventoryPage() {
                     {inventory.product.name}
                   </td>
                   <td className="px-5 py-4 text-gray-600">
-                    {unit === " g"
-                      ? inventory.available / 1000
-                      : inventory.available}
-                    {unit}
+                    {formatInventoryAmount(sellableStock, inventory.stockUnit)}
                   </td>
                   <td className="px-5 py-4 text-gray-600">
-                    {unit === " g"
-                      ? inventory.reserved / 1000
-                      : inventory.reserved}
-                    {unit}
+                    {formatInventoryAmount(
+                      inventory.reserved,
+                      inventory.stockUnit,
+                    )}
                   </td>
                   <td className="text-secondary px-5 py-4 font-medium">
-                    {unit === " g"
-                      ? (inventory.available + inventory.reserved) / 1000
-                      : inventory.available + inventory.reserved}
-                    {unit}
+                    {formatInventoryAmount(
+                      inventory.available,
+                      inventory.stockUnit,
+                    )}
                   </td>
                   <td>
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      className={`inline-block rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap ${
                         status === "Available"
                           ? "bg-green-100 text-green-600"
                           : status === "Low Stock"
@@ -227,13 +227,14 @@ export default function InventoryPage() {
       {/* mobile inventory section */}
       <div className="mt-6 space-y-3 pb-20 md:hidden">
         {data.map((inventory) => {
+          //calculate sellable inventory
+          const sellableStock = getSellableInventory(inventory);
+
+          //calculate actual stock status
           const status = validateInventoryStatus(
-            inventory.available,
+            sellableStock,
             inventory.lowStockThreshold,
           );
-
-          const unit =
-            inventory.product.pricingType === "by_weight" ? " g" : " pcs";
 
           return (
             <Disclosure key={inventory._id}>
@@ -274,6 +275,10 @@ export default function InventoryPage() {
                           variant="secondary"
                           size="sm"
                           className="w-full"
+                          onClick={() => {
+                            setSelectedInventory(inventory);
+                            setIsAdjustInventoryModalOpen(true);
+                          }}
                         >
                           Adjust
                         </CustomButton>
@@ -284,25 +289,34 @@ export default function InventoryPage() {
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <p className="text-muted text-xs">AVAILABLE</p>
+
                           <p className="text-secondary mt-1 font-medium">
-                            {inventory.available}
-                            {unit}
+                            {formatInventoryAmount(
+                              sellableStock,
+                              inventory.stockUnit,
+                            )}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-muted text-xs">RESERVED</p>
+
                           <p className="text-secondary mt-1 font-medium">
-                            {inventory.reserved}
-                            {unit}
+                            {formatInventoryAmount(
+                              inventory.reserved,
+                              inventory.stockUnit,
+                            )}
                           </p>
                         </div>
 
                         <div>
                           <p className="text-muted text-xs">TOTAL</p>
+
                           <p className="text-secondary mt-1 font-medium">
-                            {inventory.available + inventory.reserved}
-                            {unit}
+                            {formatInventoryAmount(
+                              inventory.available,
+                              inventory.stockUnit,
+                            )}
                           </p>
                         </div>
 

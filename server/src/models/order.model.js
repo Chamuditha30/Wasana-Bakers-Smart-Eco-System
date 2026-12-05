@@ -118,6 +118,12 @@ const orderSchema = new Schema(
       default: "pending",
     },
 
+    //internal inventory reservation tracking
+    inventoryReserved: {
+      type: Boolean,
+      select: false,
+    },
+
     //pickup slot reference
     pickupSlot: {
       type: Schema.Types.ObjectId,

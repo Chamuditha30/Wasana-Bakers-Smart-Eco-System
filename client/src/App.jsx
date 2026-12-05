@@ -17,6 +17,13 @@ import ExpensesPage from "./pages/pos/ExpensesPage";
 import ReportsPage from "./pages/pos/ReportsPage";
 import NotificationsPage from "./pages/pos/NotificationsPage";
 import SettingsPage from "./pages/pos/SettingsPage";
+
+import CakeDetailsPage from "./pages/web/CakeDetailsPage";
+import CartPage from "./pages/web/CartPage";
+import CheckoutPage from "./pages/web/CheckoutPage";
+import OrderConfirmationPage from "./pages/web/OrderConfirmationPage";
+import TrackOrderPage from "./pages/web/TrackOrderPage";
+
 import { useAuth } from "./hooks/useAuth";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import { LoaderCircle } from "lucide-react";
@@ -48,6 +55,14 @@ function App() {
         <Route path="/home/:branchSlug" element={<WebLayout />}>
           <Route index element={<HomePage />} />
           <Route path="cakes" element={<CakesPage />} />
+          <Route path="cakes/:cakeId" element={<CakeDetailsPage />} />
+          <Route path="cart" element={<CartPage />} />
+          <Route path="checkout" element={<CheckoutPage />} />
+          <Route
+            path="order-confirmation"
+            element={<OrderConfirmationPage />}
+          />
+          <Route path="track-order" element={<TrackOrderPage />} />
         </Route>
 
         {/* POS Login */}

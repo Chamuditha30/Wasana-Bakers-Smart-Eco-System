@@ -46,7 +46,7 @@ router.get(
 );
 
 //get branch by slug for public
-router.get("/:slug", getBranchBySlugController);
+router.get("/public/:slug", getBranchBySlugController);
 
 //update exist branch
 router.put(

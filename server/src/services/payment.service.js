@@ -181,6 +181,10 @@ export const confirmPaymentService = async (_id, branch, staffId) => {
 
       if (!order) throw createError("Order not found", 404);
 
+      //prevent payment confirmation for cancelled orders
+      if (order.orderStatus === "cancelled")
+        throw createError("Cannot confirm payment for a cancelled order", 400);
+
       //only online payments can be confirmed
       if (order.source !== "online")
         throw createError("Only online payments can be confirmed", 400);

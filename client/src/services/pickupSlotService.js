@@ -1,6 +1,25 @@
 import { api } from "../api/axios";
 
-// create pickup slots for a date
+//get available pickup slots by date for customer
+export const getPublicPickupSlotsByDate = async (
+  branchSlug,
+  date,
+) => {
+  //send request
+  const response = await api.get(
+    `/pickup-slot/public/${branchSlug}`,
+    {
+      params: {
+        startDate: date,
+        endDate: date,
+      },
+    },
+  );
+
+  return response.data.data;
+};
+
+//create pickup slots for a date
 export const createPickupSlotsService = async (date) => {
   const response = await api.post("/pickup-slot/create", {
     date,

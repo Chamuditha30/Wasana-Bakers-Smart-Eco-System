@@ -53,6 +53,19 @@ export const getAllProducts = async (filters) => {
   return response.data.data;
 };
 
+//get all products for public
+export const getAllPublicProducts = async (branchSlug, filters = {}) => {
+  //remove empty filter values
+  const params = Object.fromEntries(
+    Object.entries(filters).filter(([key, value]) => value !== ""),
+  );
+
+  //send request
+  const response = await api.get(`/product/${branchSlug}`, { params });
+
+  return response.data.data;
+};
+
 //update product
 export const updateProduct = async (id, productData) => {
   //initialize form data
@@ -100,4 +113,32 @@ export const deleteProduct = async (id) => {
   const response = await api.delete(`/product/delete/${id}`);
 
   return response.data;
+};
+
+//get public product by id
+export const getPublicProductById = async (branchSlug, productId) => {
+  //initialize pagination
+  let page = 1;
+
+  //retrieve products until matching product is found
+  while (true) {
+    const data = await getAllPublicProducts(branchSlug, {
+      page,
+      limit: 50,
+    });
+
+    //find matching product
+    const product = data.products.find((product) => product._id === productId);
+
+    if (product) {
+      return product;
+    }
+
+    //check remaining pages
+    if (page >= data.totalPages) {
+      return null;
+    }
+
+    page++;
+  }
 };

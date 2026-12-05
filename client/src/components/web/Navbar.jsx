@@ -1,15 +1,17 @@
 import React, { useState } from "react";
 import logo from "../../images/logo.webp";
-import { NavLink, useParams } from "react-router-dom";
+import { NavLink, useNavigate, useParams } from "react-router-dom";
 import CustomButton from "../../ui/CustomButton";
 import { ShoppingCart, Menu, X } from "lucide-react";
 
 export default function Navbar() {
   //initialize nav bar state
   const [isOpen, setIsOpen] = useState(false);
+  const navigate = useNavigate();
 
   //get branch slu from params
   const { branchSlug } = useParams();
+  const branchPath = `/home/${branchSlug}`;
 
   return (
     <>
@@ -48,10 +50,16 @@ export default function Navbar() {
         </div>
 
         {/* track and cart container */}
-        <div className="flex items-center gap-2">
-          <CustomButton variant="outlined">Track Order</CustomButton>
-          <CustomButton>
-            <ShoppingCart /> Order Now
+        <div className="flex shrink-0 items-center gap-2">
+          <CustomButton
+  variant="outlined"
+  onClick={() => navigate(`${branchPath}/track-order`)}
+>
+  <span className="whitespace-nowrap">Track Order</span>
+</CustomButton>
+          <CustomButton onClick={() => navigate(`/home/${branchSlug}/cart`)}>
+            <ShoppingCart className="h-5 w-5 shrink-0" />
+<span className="whitespace-nowrap">Order Now</span>
           </CustomButton>
         </div>
       </div>
@@ -100,10 +108,23 @@ export default function Navbar() {
         </NavLink>
 
         <div className="mt-4 flex flex-col gap-2">
-          <CustomButton variant="outlined" size="sm">
-            Track Order
-          </CustomButton>
-          <CustomButton size="sm">
+          <CustomButton
+  variant="outlined"
+  size="sm"
+  onClick={() => {
+    setIsOpen(false);
+    navigate(`${branchPath}/track-order`);
+  }}
+>
+  Track Order
+</CustomButton>
+          <CustomButton
+            size="sm"
+            onClick={() => {
+              setIsOpen(false);
+              navigate(`/home/${branchSlug}/cart`);
+            }}
+          >
             <ShoppingCart /> Order Now
           </CustomButton>
         </div>
