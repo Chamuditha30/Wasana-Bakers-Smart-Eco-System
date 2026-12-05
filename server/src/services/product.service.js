@@ -95,7 +95,11 @@ export const createProductService = async (branch, data, files = []) => {
 };
 
 //get all products for pos
-export const getAllProductsService = async (branch, filters) => {
+export const getAllProductsService = async (
+  branch,
+  filters,
+  isPublic = false,
+) => {
   //extract filters
   const {
     search,
@@ -133,7 +137,59 @@ export const getAllProductsService = async (branch, filters) => {
     if (!["true", "false"].includes(isAvailable))
       throw createError("Invalid availability value", 400);
 
-    query.isAvailable = isAvailable === "true";
+    //check public product availability
+    if (isPublic) {
+      //retrieve products with sufficient sellable stock
+      const availableInventories = await Inventory.find({
+        branch,
+
+        $expr: {
+          $gte: [
+            {
+              $subtract: ["$available", "$reserved"],
+            },
+            {
+              $cond: [
+                {
+                  $eq: ["$stockUnit", "grams"],
+                },
+                500,
+                1,
+              ],
+            },
+          ],
+        },
+      }).select("product");
+
+      //retrieve product IDs with sufficient stock
+      const availableProductIds = availableInventories.map(
+        (inventory) => inventory.product,
+      );
+
+      if (isAvailable === "true") {
+        //enabled products with sufficient stock
+        query.isAvailable = true;
+
+        query._id = {
+          $in: availableProductIds,
+        };
+      } else {
+        //disabled products or insufficient stock
+        query.$or = [
+          {
+            isAvailable: false,
+          },
+          {
+            _id: {
+              $nin: availableProductIds,
+            },
+          },
+        ];
+      }
+    } else {
+      //preserve existing POS availability filtering
+      query.isAvailable = isAvailable === "true";
+    }
   }
 
   //pagination
@@ -183,7 +239,7 @@ export const getAllPublicProductsService = async (slug, filters) => {
 
   if (!branch) throw createError("Branch not found", 404);
 
-  const products = await getAllProductsService(branch._id, filters);
+  const products = await getAllProductsService(branch._id, filters, true);
 
   return products;
 };
