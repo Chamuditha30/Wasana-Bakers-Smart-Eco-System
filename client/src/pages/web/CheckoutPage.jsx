@@ -16,12 +16,13 @@ import {
   isPastPickupDate,
   isPickupSlotBookable,
 } from "../../util/orderUtils";
-
 import { useParams, useNavigate } from "react-router-dom";
 import { getPublicPickupSlotsByDate } from "../../services/pickupSlotService";
 import { createOnlineOrder } from "../../services/orderService";
 import CheckoutItemsSection from "../../components/web/checkout/CheckoutItemsSection";
 import useBranch from "../../hooks/useBranch";
+import { getPublicProductById } from "../../services/productService";
+import { validateCartStock } from "../../util/productUtils";
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
@@ -320,6 +321,30 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
+      //retrieve unique product ids
+      const productIds = [...new Set(cartItems.map((item) => item.cakeId))];
+
+      //retrieve latest product information
+      const latestProducts = await Promise.all(
+        productIds.map((productId) =>
+          getPublicProductById(branchSlug, productId),
+        ),
+      );
+
+      //validate combined cart stock
+      const stockError = validateCartStock(
+        cartItems,
+        latestProducts.filter(Boolean),
+      );
+
+      if (stockError) {
+        setErrors({
+          cart: stockError,
+        });
+
+        return;
+      }
+
       //create online order
       const result = await createOnlineOrder(branchSlug, orderData);
 

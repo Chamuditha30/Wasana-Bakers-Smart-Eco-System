@@ -10,9 +10,6 @@ export default function CakeGrid({ cakes }) {
           cake={cake}
           name={cake.name}
           description={cake.description}
-          status={
-            cake.isAvailable ? "Available" : "Unavailable"
-          }
           price={
             cake.pricingType === "by_weight"
               ? `Rs. ${cake.pricePerKg} / kg`

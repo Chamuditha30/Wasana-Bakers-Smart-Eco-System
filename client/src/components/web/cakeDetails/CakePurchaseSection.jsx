@@ -4,6 +4,8 @@ import CustomButton from "../../../ui/CustomButton";
 export default function CakePurchaseSection({
   totalPrice,
   isAvailable,
+  canPurchase = isAvailable,
+  productStatus,
   onBackToCakes,
   onAddToCart,
 }) {
@@ -16,15 +18,16 @@ export default function CakePurchaseSection({
         </span>
 
         <span className="text-2xl font-bold text-red-600">
-          Rs. {totalPrice.toLocaleString()}
+          Rs. {totalPrice.toLocaleString("en-LK")}
         </span>
       </div>
 
       {/* unavailable product notice */}
       {!isAvailable && (
         <p className="text-sm text-gray-500">
-          This cake is currently unavailable for ordering.
-          Please browse our other available cakes.
+          This cake is currently unavailable
+          for ordering. Please browse our other
+          available cakes.
         </p>
       )}
 
@@ -40,11 +43,15 @@ export default function CakePurchaseSection({
         <CustomButton
           variant="primary"
           onClick={onAddToCart}
-          disabled={!isAvailable}
+          disabled={!isAvailable || !canPurchase}
         >
-          {isAvailable
-            ? "Add to Cart"
-            : "Currently Unavailable"}
+          {!isAvailable
+            ? productStatus === "Out of Stock"
+              ? "Out of Stock"
+              : "Currently Unavailable"
+            : !canPurchase
+              ? "Insufficient Stock"
+              : "Add to Cart"}
         </CustomButton>
       </div>
     </>

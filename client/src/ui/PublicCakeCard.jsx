@@ -2,15 +2,21 @@ import React from "react";
 import CustomButton from "./CustomButton";
 import { useNavigate, useParams } from "react-router-dom";
 import Carousel from "./Carousel";
+import {
+  getPublicProductStatus,
+} from "../util/productUtils";
 
 export default function PublicCakeCard({
   cake,
   name,
   description,
-  status,
   price,
   images = [],
 }) {
+  
+  //calculate actual stock status
+  const status = getPublicProductStatus(cake);
+
   //initialize navigation
   const navigate = useNavigate();
 

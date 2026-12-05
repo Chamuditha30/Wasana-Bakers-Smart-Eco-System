@@ -73,12 +73,14 @@ export const prepareOnlineOrderData = (
     unitPrice: item.basePrice,
     weight: item.pricingType === "by_weight" ? item.weight : undefined,
     quantity: item.quantity,
-    lineTotal: item.unitPrice * item.quantity,
+    lineTotal: Number((item.unitPrice * item.quantity).toFixed(2)),
     message: item.message || "",
   }));
 
   //calculate total amount
-  const totalAmount = items.reduce((total, item) => total + item.lineTotal, 0);
+  const totalAmount = Number(
+    items.reduce((total, item) => total + item.lineTotal, 0).toFixed(2),
+  );
 
   //normalize customer phone number
   const phone = customerDetails.phoneNumber
@@ -237,8 +239,7 @@ export const getSriLankaDateTime = () => {
     hourCycle: "h23",
   }).formatToParts(new Date());
 
-  const getPart = (type) =>
-    parts.find((part) => part.type === type)?.value;
+  const getPart = (type) => parts.find((part) => part.type === type)?.value;
 
   return {
     date: `${getPart("year")}-${getPart("month")}-${getPart("day")}`,
