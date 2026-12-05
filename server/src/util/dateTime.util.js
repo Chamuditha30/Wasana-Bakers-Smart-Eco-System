@@ -25,17 +25,12 @@ export const validateDate = (date) => {
   );
 };
 
+
 //check selected date is today or in the future
 export const validateFutureDate = (date) => {
   if (!validateDate(date)) return false;
 
-  //get today's date in Sri Lanka
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Colombo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = getSriLankaDateTime().date;
 
   return date >= today;
 };
@@ -92,3 +87,50 @@ export const validateTimeRange = (open, close) => {
 
   return timeToMinutes(open) < timeToMinutes(close);
 };
+
+//get current Sri Lankan date and time
+export const getSriLankaDateTime = () => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+
+  const getPart = (type) =>
+    parts.find((part) => part.type === type)?.value;
+
+  return {
+    date: `${getPart("year")}-${getPart("month")}-${getPart("day")}`,
+    time: `${getPart("hour")}:${getPart("minute")}`,
+  };
+};
+
+//check whether pickup slot has already started
+export const isFuturePickupSlot = (slot) => {
+  if (!slot?.date || !validateTime(slot.startTime))
+    return false;
+
+  const pickupDate = new Date(slot.date);
+
+  if (Number.isNaN(pickupDate.getTime()))
+    return false;
+
+  //pickup dates are stored at UTC midnight
+  const date = pickupDate.toISOString().slice(0, 10);
+
+  //convert pickup start time to actual Sri Lankan time
+  const pickupStart = new Date(
+    `${date}T${slot.startTime}:00+05:30`,
+  );
+
+  return (
+    Number.isFinite(pickupStart.getTime()) &&
+    pickupStart.getTime() > Date.now()
+  );
+};
+
+

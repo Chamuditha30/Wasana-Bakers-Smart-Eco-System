@@ -6,6 +6,7 @@ import {
   validateDate,
   validateFutureDate,
   validateTimeRange,
+  isFuturePickupSlot,
 } from "../util/dateTime.util.js";
 import { Branch } from "../models/branch.model.js";
 import { PickupSlot } from "../models/pickupSlot.model.js";
@@ -202,7 +203,7 @@ export const getPublicPickupSlotsService = async (slug, filters) => {
   if (!branch) throw createError("Branch not found or inactive", 404);
 
   //include the entire ending date
-  end.setDate(end.getDate() + 1);
+  end.setUTCDate(end.getUTCDate() + 1);
 
   //get pickup slots
   const slots = await PickupSlot.find({
@@ -217,8 +218,8 @@ export const getPublicPickupSlotsService = async (slug, filters) => {
     },
   }).sort({ date: 1, startTime: 1 });
 
-  //add available capacity
-  return slots.map((slot) => ({
+  //exclude expired pickup slots
+  return slots.filter(isFuturePickupSlot).map((slot) => ({
     ...slot.toObject(),
     availableCapacity: slot.capacity - slot.bookedCount,
   }));
@@ -252,18 +253,36 @@ export const activatePickupSlotService = async (_id, branch) => {
 
 //book pickup slot
 export const bookPickupSlotService = async (_id, branch, session) => {
+  //retrieve selected pickup slot
+  const selectedSlot = await PickupSlot.findOne({
+    _id,
+    branch,
+    isActive: true,
+  }).session(session);
+
+  //validate selected slot
+  if (!selectedSlot) throw createError("Pickup slot is unavailable", 400);
+
+  //prevent past or expired pickup bookings
+  if (!isFuturePickupSlot(selectedSlot))
+    throw createError("This pickup slot has expired", 400);
+
   //find and update pickup slot
   const slot = await PickupSlot.findOneAndUpdate(
     {
       _id,
       branch,
       isActive: true,
+      date: selectedSlot.date,
+      startTime: selectedSlot.startTime,
       $expr: {
         $lt: ["$bookedCount", "$capacity"],
       },
     },
     {
-      $inc: { bookedCount: 1 },
+      $inc: {
+        bookedCount: 1,
+      },
     },
     {
       new: true,
@@ -272,6 +291,10 @@ export const bookPickupSlotService = async (_id, branch, session) => {
   );
 
   if (!slot) throw createError("Pickup slot is unavailable", 400);
+
+  //recheck expiration before returning
+  if (!isFuturePickupSlot(slot))
+    throw createError("This pickup slot has expired", 400);
 
   return slot;
 };
