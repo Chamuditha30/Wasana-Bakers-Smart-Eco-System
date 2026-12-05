@@ -12,6 +12,7 @@ import {
   resetFilters,
   updateFilters,
   validateProductStatus,
+  getSellableStock,
 } from "../../util/productUtils";
 import {
   availabilityFilters,
@@ -179,7 +180,7 @@ export default function ProductsPage() {
                 description={product.description}
                 status={validateProductStatus(
                   product.isAvailable,
-                  product.inventory?.available ?? 0,
+                  getSellableStock(product),
                   product.inventory?.lowStockThreshold ?? 0,
                 )}
                 price={product.pricePerKg ?? product.price}

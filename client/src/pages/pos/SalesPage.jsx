@@ -15,6 +15,10 @@ import {
   resetFilters,
   updateFilters,
   validateProductStatus,
+  getSellableStock,
+  getRequiredStock,
+  canOrderProduct,
+  getCartRequiredStock,
 } from "../../util/productUtils";
 import Pagination from "../../ui/Pagination";
 import LoadingSkeleton from "../../ui/LoadingSkeleton";
@@ -46,6 +50,11 @@ export default function SalesPage() {
 
   //initialize cart
   const [cart, setCart] = useState([]);
+
+  //initialize sale submission states
+  const [submitting, setSubmitting] = useState(false);
+  const [saleError, setSaleError] = useState("");
+  const [saleSuccess, setSaleSuccess] = useState("");
 
   //update filters
   const handleFilterChange = (name, value) => {
@@ -83,15 +92,60 @@ export default function SalesPage() {
 
   //add product to current sales
   const handleAddToCart = (product, amount) => {
+    if (submitting) return false;
+
+    setSaleError("");
+    setSaleSuccess("");
+
     const isByWeight = product.pricingType === "by_weight";
 
     const unitPrice = isByWeight ? product.pricePerKg : product.price;
 
     const weight = isByWeight ? Number(amount) : undefined;
+
     const quantity = isByWeight ? 1 : Number(amount);
 
-    const lineTotal = isByWeight ? unitPrice * weight : unitPrice * quantity;
+    //preserve POS minimum weight and increments
+    if (
+      isByWeight &&
+      (weight < 0.1 ||
+        Math.abs(weight * 10 - Math.round(weight * 10)) > 0.000001)
+    ) {
+      setSaleError("Enter a valid cake weight.");
 
+      return false;
+    }
+
+    //validate individual product availability
+    if (!canOrderProduct(product, quantity, weight)) {
+      setSaleError(`${product.name}: Insufficient stock or invalid quantity.`);
+
+      return false;
+    }
+
+    //calculate existing cart stock
+    const existingStock = getCartRequiredStock(cart, product._id);
+
+    //calculate newly requested stock
+    const requestedStock = getRequiredStock(
+      product.pricingType,
+      quantity,
+      weight,
+    );
+
+    //validate combined stock requirement
+    if (existingStock + requestedStock > getSellableStock(product)) {
+      setSaleError(`Insufficient remaining stock for ${product.name}.`);
+
+      return false;
+    }
+
+    //calculate line total
+    const lineTotal = Number(
+      (unitPrice * quantity * (isByWeight ? weight : 1)).toFixed(2),
+    );
+
+    //prepare sale item
     const saleItem = {
       product: product._id,
       productName: product.name,
@@ -102,39 +156,63 @@ export default function SalesPage() {
       lineTotal,
     };
 
+    //add item to cart
     setCart((prev) => [...prev, saleItem]);
+
+    return true;
   };
 
   //remove product from current sales
   const handleRemoveItem = (index) => {
+    if (submitting) return;
+
     setCart((prev) => prev.filter((_, i) => i !== index));
+
+    setSaleError("");
+    setSaleSuccess("");
   };
 
-  //get total amount
-  const totalAmount = cart.reduce((total, item) => total + item.lineTotal, 0);
+  //calculate total sale amount
+  const totalAmount = Number(
+    cart.reduce((total, item) => total + item.lineTotal, 0).toFixed(2),
+  );
 
-  //handle form submission
+  //handle sale submission
   const handleSubmit = async () => {
-    try {
-      setLoading(true);
+    //prevent duplicate and empty submissions
+    if (submitting || loading || cart.length === 0) return;
 
-      //prepare sale data
+    setSubmitting(true);
+    setSaleError("");
+    setSaleSuccess("");
+
+    try {
+      //prepare existing sale request structure
       const saleData = {
         items: cart,
         totalAmount,
       };
 
-      //call api
+      //create POS order
       await createPosOrder(saleData);
 
+      //clear cart after successful sale
       setCart([]);
+
+      setSaleSuccess("Sale completed successfully.");
+
+      //retrieve updated product inventory
+      await getProducts();
     } catch (error) {
-      console.error(
-        "Order creation failed:",
-        error.response?.data?.message || error.message,
+      setSaleError(
+        error.response?.data?.message ||
+          "Unable to complete sale. Please try again.",
       );
+
+      //refresh current stock after failed sale
+      await getProducts();
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -203,10 +281,11 @@ export default function SalesPage() {
                     ...product,
                     status: validateProductStatus(
                       product.isAvailable,
-                      product.inventory?.available ?? 0,
+                      getSellableStock(product),
                       product.inventory?.lowStockThreshold ?? 0,
                     ),
                   }}
+                  cartRequiredStock={getCartRequiredStock(cart, product._id)}
                   onAdd={(amount) => handleAddToCart(product, amount)}
                 />
               ))}
@@ -260,6 +339,7 @@ export default function SalesPage() {
                 <button
                   type="button"
                   onClick={() => handleRemoveItem(index)}
+                  disabled={submitting}
                   className="shrink-0 cursor-pointer text-red-600 hover:text-red-800"
                 >
                   <Trash />
@@ -279,12 +359,32 @@ export default function SalesPage() {
             </span>
           </div>
 
+          {/* sale error */}
+          {saleError && (
+            <p
+              role="alert"
+              className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-600"
+            >
+              {saleError}
+            </p>
+          )}
+
+          {/* sale success */}
+          {saleSuccess && (
+            <p
+              role="status"
+              className="mb-3 rounded-lg bg-green-50 p-3 text-sm text-green-700"
+            >
+              {saleSuccess}
+            </p>
+          )}
+
           {/* Complete sale */}
           <CustomButton
             onClick={handleSubmit}
-            disabled={cart.length === 0 || loading}
+            disabled={cart.length === 0 || loading || submitting}
           >
-            {loading ? "Processing..." : " Complete Sale"}
+            {submitting ? "Processing..." : "Complete Sale"}
           </CustomButton>
         </div>
       </div>
