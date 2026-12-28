@@ -73,11 +73,11 @@ const navigations = [
     link: "/expenses",
     icon: BanknoteArrowDown,
   },
-  // {
-  //   name: "Reports",
-  //   link: "/reports",
-  //   icon: ChartNoAxesCombined,
-  // },
+  {
+    name: "Reports",
+    link: "/reports",
+    icon: ChartNoAxesCombined,
+  },
   // {
   //   name: "Notifications",
   //   link: "/notifications",

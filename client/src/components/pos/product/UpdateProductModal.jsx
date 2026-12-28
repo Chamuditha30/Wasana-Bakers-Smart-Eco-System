@@ -23,6 +23,7 @@ export default function UpdateProductModal({
   //initialize auth
   const { user } = useAuth();
 
+  
   //initialize data
   const [data, setData] = useState(initialProductData);
 
