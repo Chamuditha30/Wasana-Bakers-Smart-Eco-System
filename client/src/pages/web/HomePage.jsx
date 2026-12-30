@@ -1,6 +1,6 @@
 import React from "react";
 import HeroSection from "../../components/web/home/HeroSection";
-import PopularCakes from "../../components/web/home/PopularCakesSection";
+import FeatureCakes from "../../components/web/home/FeatureCakesSection";
 import SimpleProcess from "../../components/web/home/SimpleProcessSection";
 import AboutUs from "../../components/web/home/AboutUsSection";
 import FindUs from "../../components/web/home/FindUsSection";
@@ -13,7 +13,7 @@ export default function HomePage() {
       <HeroSection />
 
       {/* Popular Cakes Section */}
-      <PopularCakes />
+      <FeatureCakes />
 
       {/* Simple Process Section */}
       <SimpleProcess />

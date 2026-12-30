@@ -3,6 +3,7 @@ import CustomerDetailsSection from "../../components/web/checkout/CustomerDetail
 import PaymentMethodSection from "../../components/web/checkout/PaymentMethodSection";
 import PickupSection from "../../components/web/checkout/PickupSection";
 import OrderSummary from "../../components/web/OrderSummarySection";
+import CheckoutItemsSection from "../../components/web/checkout/CheckoutItemsSection";
 import {
   initialCustomerDetails,
   initialPaymentMethod,
@@ -16,19 +17,16 @@ import {
   isPastPickupDate,
   isPickupSlotBookable,
 } from "../../util/orderUtils";
-import { useParams, useNavigate } from "react-router-dom";
+import { validateCartStock } from "../../util/productUtils";
 import { getPublicPickupSlotsByDate } from "../../services/pickupSlotService";
 import { createOnlineOrder } from "../../services/orderService";
-import CheckoutItemsSection from "../../components/web/checkout/CheckoutItemsSection";
-import useBranch from "../../hooks/useBranch";
 import { getPublicProductById } from "../../services/productService";
-import { validateCartStock } from "../../util/productUtils";
+import useBranch from "../../hooks/useBranch";
+import { useParams, useNavigate } from "react-router-dom";
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const [customerDetails, setCustomerDetails] = useState(
-    initialCustomerDetails,
-  );
+  const [customerDetails, setCustomerDetails] = useState(initialCustomerDetails);
 
   const [paymentMethod, setPaymentMethod] = useState(initialPaymentMethod);
 
@@ -427,6 +425,7 @@ export default function CheckoutPage() {
             loading={pickupLoading}
             fetchError={pickupFetchError}
             error={errors.pickupSlot}
+            branch={branch}
           />
         </div>
 

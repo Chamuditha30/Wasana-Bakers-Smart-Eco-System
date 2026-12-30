@@ -1,5 +1,6 @@
 import React from "react";
 import { Button } from "@headlessui/react";
+import { twMerge } from "tailwind-merge";
 
 //define variant styles
 const variantStyles = {
@@ -31,8 +32,9 @@ export default function CustomButton({
       disabled={disabled}
       onClick={onClick}
 
-      className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded px-4 py-2 font-semibold transition-colors duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50 md:rounded-lg ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
-
+      className={twMerge(
+        `flex w-full cursor-pointer items-center justify-center gap-2 rounded px-4 py-2 font-semibold transition-colors duration-300 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-50 md:rounded-lg ${variantStyles[variant]} ${sizeStyles[size]} ${className}`,
+      )}
       {...props}
     >
       {children}

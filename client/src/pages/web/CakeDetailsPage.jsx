@@ -208,22 +208,37 @@ export default function CakeDetailsPage() {
       pricingType: cake.pricingType,
 
       size: isByWeight ? selectedSize : cake.weight || "",
-
       weight: isByWeight ? selectedCakeSize?.weight : undefined,
-
       basePrice: isByWeight ? cake.pricePerKg : cake.price,
-
       unitPrice: selectedPrice,
-
       quantity,
-
       message: cakeMessage.trim(),
-
       totalPrice,
     };
 
     //update cart
-    const updatedCart = [...existingCart, cartItem];
+    const existingIndex = existingCart.findIndex(
+      (item) =>
+        item.cakeId === cartItem.cakeId &&
+        item.size === cartItem.size &&
+        item.message === cartItem.message &&
+        item.unitPrice === cartItem.unitPrice,
+    );
+
+    const updatedCart =
+      existingIndex !== -1
+        ? existingCart.map((item, index) => {
+            if (index !== existingIndex) return item;
+
+            const newQuantity = item.quantity + cartItem.quantity;
+
+            return {
+              ...item,
+              quantity: newQuantity,
+              totalPrice: item.unitPrice * newQuantity,
+            };
+          })
+        : [...existingCart, cartItem];
 
     //save cart
     localStorage.setItem("cart", JSON.stringify(updatedCart));

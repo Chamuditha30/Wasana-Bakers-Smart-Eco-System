@@ -61,6 +61,7 @@ export default function PublicCakeCard({
           </CustomButton>
         </div>
       </div>
+      
     </div>
   );
 }
