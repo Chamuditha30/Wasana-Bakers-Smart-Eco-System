@@ -30,12 +30,10 @@ export default function HeroSection() {
       <div className="flex w-full flex-col gap-6 md:w-1/2">
         {/* Branch name */}
         {branch && (
-  <div className="w-fit rounded-full border border-red-600 bg-red-100 px-3 py-1">
-    <p className="text-sm font-medium text-red-600">
-      {branch.name}
-    </p>
-  </div>
-)}
+          <div className="w-fit rounded-full border border-red-600 bg-red-100 px-3 py-1">
+            <p className="text-sm font-medium text-red-600">{branch.name}</p>
+          </div>
+        )}
 
         {/* Heading */}
         <h1 className="text-4xl leading-tight font-bold text-gray-900 md:text-5xl">
@@ -45,10 +43,10 @@ export default function HeroSection() {
 
         {/* Description */}
         <p className="max-w-xl text-lg leading-relaxed text-gray-600">
-  Explore our handcrafted cakes and place your order for
-  convenient pickup at {branch?.name || "our bakery"}.
-  Made with love, ready when you are.
-</p>
+          Explore our handcrafted cakes and place your order for convenient
+          pickup at {branch?.name || "our bakery"}. Made with love, ready when
+          you are.
+        </p>
 
         {/* buttons */}
         <div className="flex flex-wrap gap-3">

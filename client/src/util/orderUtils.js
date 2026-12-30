@@ -140,13 +140,27 @@ export const prepareTrackedOrderData = (data) => {
 
 //check pay on pickup eligibility
 export const getPayOnPickupError = (cartItems) => {
+  const productTotals = new Map();
+
   for (const item of cartItems) {
-    if (item.pricingType === "fixed" && item.quantity > 1) {
-      return `${item.name}: Pay on Pickup allows only one fixed-price cake per item.`;
+    const productId = item.cakeId;
+
+    const requiredAmount =
+      item.pricingType === "by_weight"
+        ? item.weight * item.quantity
+        : item.quantity;
+
+    const totalAmount =
+      (productTotals.get(productId) || 0) + requiredAmount;
+
+    productTotals.set(productId, totalAmount);
+
+    if (item.pricingType === "fixed" && totalAmount > 1) {
+      return `${item.name}: Pay on Pickup allows only one fixed-price cake per product.`;
     }
 
-    if (item.pricingType === "by_weight" && item.weight > 1) {
-      return `${item.name}: Pay on Pickup allows a maximum weight of 1kg per cake.`;
+    if (item.pricingType === "by_weight" && totalAmount > 1) {
+      return `${item.name}: Pay on Pickup allows a maximum total weight of 1kg per product.`;
     }
   }
 

@@ -55,6 +55,7 @@ export const getAllProducts = async (filters) => {
 
 //get all products for public
 export const getAllPublicProducts = async (branchSlug, filters = {}) => {
+  
   //remove empty filter values
   const params = Object.fromEntries(
     Object.entries(filters).filter(([key, value]) => value !== ""),
@@ -62,7 +63,6 @@ export const getAllPublicProducts = async (branchSlug, filters = {}) => {
 
   //send request
   const response = await api.get(`/product/${branchSlug}`, { params });
-
   return response.data.data;
 };
 

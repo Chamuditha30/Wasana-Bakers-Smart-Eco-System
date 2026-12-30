@@ -4,13 +4,9 @@ import CustomButton from "../../ui/CustomButton";
 import OrderSummary from "../../components/web/OrderSummarySection";
 import CartItem from "../../components/web/cart/CartItem";
 
-import {
-  getPublicProductById,
-} from "../../services/productService";
+import { getPublicProductById } from "../../services/productService";
 
-import {
-  validateCartStock,
-} from "../../util/productUtils";
+import { validateCartStock } from "../../util/productUtils";
 
 export default function CartPage() {
   //initialize navigation
@@ -22,9 +18,7 @@ export default function CartPage() {
 
   //initialize cart
   const [cartItems, setCartItems] = useState(() => {
-    return JSON.parse(
-      localStorage.getItem("cart") || "[]",
-    );
+    return JSON.parse(localStorage.getItem("cart") || "[]");
   });
 
   //initialize latest product information
@@ -38,9 +32,7 @@ export default function CartPage() {
 
   //retrieve unique product ids
   const productIdsKey = JSON.stringify(
-    [...new Set(
-      cartItems.map((item) => item.cakeId),
-    )].sort(),
+    [...new Set(cartItems.map((item) => item.cakeId))].sort(),
   );
 
   //retrieve latest product stock
@@ -56,10 +48,7 @@ export default function CartPage() {
 
         const results = await Promise.all(
           productIds.map((productId) =>
-            getPublicProductById(
-              branchSlug,
-              productId,
-            ),
+            getPublicProductById(branchSlug, productId),
           ),
         );
 
@@ -91,12 +80,15 @@ export default function CartPage() {
   const saveCart = (updatedCart) => {
     setCartItems(updatedCart);
 
-    localStorage.setItem(
-      "cart",
-      JSON.stringify(updatedCart),
-    );
+    localStorage.setItem("cart", JSON.stringify(updatedCart));
 
     setStockError("");
+  };
+
+  const clearCart = () => {
+    if (window.confirm("Are you sure you want to clear your cart?")) {
+      saveCart([]);
+    }
   };
 
   //update item quantity
@@ -104,25 +96,19 @@ export default function CartPage() {
     const updatedCart = cartItems.map((item, i) => {
       if (i !== index) return item;
 
-      const newQuantity = Math.max(
-        1,
-        item.quantity + change,
-      );
+      const newQuantity = Math.max(1, item.quantity + change);
 
       return {
         ...item,
         quantity: newQuantity,
-        totalPrice:
-          item.unitPrice * newQuantity,
+        totalPrice: item.unitPrice * newQuantity,
       };
     });
 
     //validate only quantity increases
     if (change > 0) {
       if (stockLoading || stockFetchError) {
-        setStockError(
-          "Please verify stock before increasing quantities.",
-        );
+        setStockError("Please verify stock before increasing quantities.");
 
         return;
       }
@@ -134,10 +120,7 @@ export default function CartPage() {
         (item) => item.cakeId === productId,
       );
 
-      const error = validateCartStock(
-        relatedItems,
-        products,
-      );
+      const error = validateCartStock(relatedItems, products);
 
       if (error) {
         setStockError(error);
@@ -149,27 +132,60 @@ export default function CartPage() {
     saveCart(updatedCart);
   };
 
+  //update cake weight
+  const updateWeight = (index, weight) => {
+    const updatedCart = cartItems.map((item, i) => {
+      if (i !== index || item.pricingType !== "by_weight") {
+        return item;
+      }
+
+      const unitPrice = item.basePrice * weight;
+
+      return {
+        ...item,
+        weight,
+        size: weight < 1 ? `${weight * 1000}g` : `${weight}kg`,
+        unitPrice,
+        totalPrice: unitPrice * item.quantity,
+      };
+    });
+
+    if (stockLoading || stockFetchError) {
+      setStockError("Please verify stock before changing weight.");
+      return;
+    }
+
+    const productId = cartItems[index].cakeId;
+
+    const relatedItems = updatedCart.filter(
+      (item) => item.cakeId === productId,
+    );
+
+    const error = validateCartStock(relatedItems, products);
+
+    if (error) {
+      setStockError(error);
+      return;
+    }
+
+    saveCart(updatedCart);
+  };
+
   //remove item
   const removeItem = (index) => {
-    const updatedCart = cartItems.filter(
-      (_, i) => i !== index,
-    );
+    const updatedCart = cartItems.filter((_, i) => i !== index);
 
     saveCart(updatedCart);
   };
 
   //calculate subtotal
   const subtotal = cartItems.reduce(
-    (total, item) =>
-      total + item.unitPrice * item.quantity,
+    (total, item) => total + item.unitPrice * item.quantity,
     0,
   );
 
   //calculate item count
-  const itemCount = cartItems.reduce(
-    (total, item) => total + item.quantity,
-    0,
-  );
+  const itemCount = cartItems.reduce((total, item) => total + item.quantity, 0);
 
   //validate entire cart
   const cartValidationError =
@@ -193,17 +209,26 @@ export default function CartPage() {
 
   return (
     <section className="bg-surface min-h-screen px-4 py-10 md:px-8">
-      <h1 className="text-secondary mb-6 text-3xl font-bold">
-        Cart
-      </h1>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-secondary text-3xl font-bold">Cart</h1>
+
+        {cartItems.length > 0 && (
+          <CustomButton
+            size="sm"
+            variant="outlined"
+            onClick={clearCart}
+            className="w-auto border-red-500 text-red-600 hover:bg-red-50"
+          >
+            Clear Cart
+          </CustomButton>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* selected cart items */}
         <div className="space-y-4 lg:col-span-2">
           {cartItems.length === 0 ? (
-            <p className="text-tertiary">
-              Your cart is empty.
-            </p>
+            <p className="text-tertiary">Your cart is empty.</p>
           ) : (
             cartItems.map((item, index) => (
               <CartItem
@@ -212,15 +237,14 @@ export default function CartPage() {
                 index={index}
                 updateQuantity={updateQuantity}
                 removeItem={removeItem}
+                updateWeight={updateWeight}
               />
             ))
           )}
 
           {/* stock loading */}
           {cartItems.length > 0 && stockLoading && (
-            <p className="text-tertiary text-sm">
-              Checking current stock...
-            </p>
+            <p className="text-tertiary text-sm">Checking current stock...</p>
           )}
 
           {/* stock retrieval error */}
@@ -233,9 +257,7 @@ export default function CartPage() {
 
               <button
                 type="button"
-                onClick={() =>
-                  setRefreshKey((previous) => previous + 1)
-                }
+                onClick={() => setRefreshKey((previous) => previous + 1)}
                 className="mt-2 font-semibold underline"
               >
                 Retry
@@ -273,9 +295,7 @@ export default function CartPage() {
         >
           <CustomButton
             variant="outlined"
-            onClick={() =>
-              navigate(`${branchPath}/cakes`)
-            }
+            onClick={() => navigate(`${branchPath}/cakes`)}
           >
             Continue Shopping
           </CustomButton>
