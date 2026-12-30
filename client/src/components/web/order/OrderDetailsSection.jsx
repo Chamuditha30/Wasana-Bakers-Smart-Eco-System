@@ -47,7 +47,6 @@ export default function OrderDetailsSection({ order }) {
 
           <div>
             <p className="text-xs text-gray-500">Contact Number</p>
-
             <p className="font-medium">
               {order.customerPhone || "Not available"}
             </p>

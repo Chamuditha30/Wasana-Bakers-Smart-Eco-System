@@ -1,9 +1,9 @@
 import React from "react";
 import { MapPin, Clock3 } from "lucide-react";
 import CustomInput from "../../../ui/CustomInput";
-import {
-  getSriLankaDateTime,
-} from "../../../util/orderUtils";
+import { getSriLankaDateTime } from "../../../util/orderUtils";
+import { useParams } from "react-router-dom";
+import useBranch from "../../../hooks/useBranch";
 
 export default function PickupSection({
   pickupDate,
@@ -14,7 +14,9 @@ export default function PickupSection({
   loading,
   fetchError,
   error,
+  branch
 }) {
+
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-6">
       {/* Section heading */}
@@ -95,16 +97,14 @@ export default function PickupSection({
           <MapPin className="mr-2 inline h-5 w-5" />
           Pickup Location
         </h3>
+        {branch && (
+          <div className="rounded-xl border border-green-200 bg-green-50 p-4">
+            <p className="font-semibold text-gray-800">{branch?.name || "Branch name unavailable"}</p>
 
-        <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-          <p className="font-semibold text-gray-800">
-            Wasana Bakers Anuradhapura
-          </p>
-
-          <p className="mt-1 text-sm text-gray-600">
-            Dharmapala Mawatha, Anuradhapura
-          </p>
-        </div>
+            <p className="mt-1 text-sm text-gray-600">{branch?.address || "Address unavailable"}</p>
+          </div>
+        )}
+        
       </div>
     </section>
   );

@@ -181,6 +181,14 @@ export const validateCartStock = (cartItems, products) => {
       return `${productName} requires a minimum weight of 500g.`;
     }
 
+    //validate current product price
+    const latestBasePrice =
+      product.pricingType === "by_weight" ? product.pricePerKg : product.price;
+
+    if (Number(item.basePrice) !== Number(latestBasePrice)) {
+      return `${productName}: The price has changed. Please remove and re-add this product.`;
+    }
+
     //calculate required stock
     const required = getRequiredStock(
       product.pricingType,

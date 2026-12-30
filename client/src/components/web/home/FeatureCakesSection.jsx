@@ -4,7 +4,7 @@ import PublicCakeCard from "../../../ui/PublicCakeCard";
 import { useNavigate, useParams } from "react-router-dom";
 import { getAllPublicProducts } from "../../../services/productService";
 
-export default function PopularCakesSection() {
+export default function FeatureCakesSection() {
   //initialize navigation
   const navigate = useNavigate();
 
@@ -73,11 +73,11 @@ export default function PopularCakesSection() {
 
       {/* Heading */}
       <h2 className="text-center text-3xl font-semibold text-gray-800">
-        Popular Cakes
+        Featured Cakes
       </h2>
 
       {/* Description */}
-      <p className="text-tertiary text-sm font-medium md:text-sm">
+      <p className="text-tertiary text-sm font-medium md:text-sm pb-2">
         Handcrafted with premium ingredients for every occasion
       </p>
 
